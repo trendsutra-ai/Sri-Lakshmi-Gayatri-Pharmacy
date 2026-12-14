@@ -9,10 +9,15 @@ from datetime import date, datetime
 from PIL import Image
 
 # -----------------------------------------------------------------------------
-# 1. PAGE CONFIG (Full-Width Workspace, No Sidebar)
+# 1. PAGE CONFIG (Favicon & Banner Logo Support for transperent.png / logo.png)
 # -----------------------------------------------------------------------------
+_LOGO_CANDIDATES = [
+    "transperent.png", "transparent.png",
+    "logo.png", "logo.jpg", "logo.jpeg", "logo.webp",
+]
+
 _favicon = "🏥"
-for _logo_file in ["logo.png", "logo.jpg", "logo.jpeg", "logo.webp"]:
+for _logo_file in _LOGO_CANDIDATES:
     if os.path.exists(_logo_file):
         try:
             _favicon = Image.open(_logo_file)
@@ -28,7 +33,7 @@ st.set_page_config(
 )
 
 # -----------------------------------------------------------------------------
-# 2. CSS (Single-Line Nav Centered, Horizontal Scroll Tables on Mobile)
+# 2. CSS (Centered Banner + Centered Single-Line Nav + Horizontal Mobile Tables)
 # -----------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -67,7 +72,7 @@ st.markdown("""
         flex-wrap: wrap;
         align-items: center;
         justify-content: center;
-        gap: 14px;
+        gap: 16px;
         box-shadow: 0 4px 14px rgba(15, 118, 110, 0.25);
         text-align: center;
     }
@@ -113,24 +118,30 @@ st.markdown("""
     }
 
     /* Centered Horizontal Navigation Bar Directly Below Banner */
-    [data-testid="stRadio"] {
+    div[data-testid="stRadio"],
+    div[data-testid="stRadio"] > div,
+    div[data-testid="stRadio"] [data-baseweb="radio"] {
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }
+    div[data-testid="stRadio"] {
         display: flex !important;
-        flex-direction: row !important;
+        justify-content: center !important;
         align-items: center !important;
-        justify-content: center !important;
         width: 100% !important;
-        margin: 0 auto 0.35rem auto !important;
+        margin: 0.25rem auto 0.55rem auto !important;
     }
-    [data-testid="stRadio"] > div {
+    div[data-testid="stRadio"] > div {
         display: flex !important;
         justify-content: center !important;
+        align-items: center !important;
         width: 100% !important;
     }
-    [data-testid="stRadio"] > label {
+    div[data-testid="stRadio"] > label {
         display: none !important;
     }
-    div[role="radiogroup"] {
-        display: flex !important;
+    div[data-testid="stRadio"] div[role="radiogroup"] {
+        display: inline-flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
         justify-content: center !important;
@@ -139,19 +150,20 @@ st.markdown("""
         width: fit-content !important;
         max-width: 100% !important;
         overflow-x: auto !important;
-        gap: 6px !important;
-        background-color: rgba(15, 118, 110, 0.08) !important;
-        padding: 6px 12px !important;
+        gap: 10px !important;
+        background-color: rgba(15, 118, 110, 0.10) !important;
+        padding: 7px 16px !important;
         border-radius: 12px !important;
-        border: 1px solid rgba(15, 118, 110, 0.25) !important;
+        border: 1px solid rgba(15, 118, 110, 0.32) !important;
     }
-    div[role="radiogroup"] label {
-        padding: 5px 10px !important;
+    div[data-testid="stRadio"] div[role="radiogroup"] label {
+        padding: 5px 12px !important;
         border-radius: 8px !important;
         font-weight: 700 !important;
-        font-size: 0.88rem !important;
+        font-size: 0.90rem !important;
         white-space: nowrap !important;
         flex-shrink: 0 !important;
+        margin: 0 !important;
     }
 
     /* Mobile-friendly Navigation & Horizontal Tables (<= 768px) */
@@ -161,7 +173,8 @@ st.markdown("""
             padding-right: 0.65rem !important;
             padding-top: 1.1rem !important;
         }
-        div[role="radiogroup"] {
+        div[data-testid="stRadio"] div[role="radiogroup"] {
+            display: flex !important;
             flex-wrap: wrap !important;
             justify-content: center !important;
             width: 100% !important;
@@ -169,7 +182,7 @@ st.markdown("""
             gap: 6px !important;
             padding: 8px !important;
         }
-        div[role="radiogroup"] label {
+        div[data-testid="stRadio"] div[role="radiogroup"] label {
             padding: 8px 10px !important;
             font-size: 0.86rem !important;
             min-height: 38px !important;
@@ -201,11 +214,11 @@ st.markdown("""
         font-style: italic;
     }
 
-    .stButton>button, .stDownloadButton>button {
+    .stButton>button, .stDownloadButton>button, [data-testid="stFormSubmitButton"]>button {
         border-radius: 7px;
         font-weight: 700;
-        padding: 0.45rem 0.8rem;
-        font-size: 0.92rem !important;
+        padding: 0.45rem 0.85rem;
+        font-size: 0.94rem !important;
         white-space: nowrap !important;
     }
 
@@ -256,7 +269,7 @@ st.markdown("""
 # -----------------------------------------------------------------------------
 @st.cache_data(show_spinner=False)
 def get_logo_base64():
-    for fname in ["logo.png", "logo.jpg", "logo.jpeg", "logo.webp"]:
+    for fname in _LOGO_CANDIDATES:
         if os.path.exists(fname):
             with open(fname, "rb") as f:
                 ext = fname.split(".")[-1]
@@ -268,9 +281,9 @@ def get_logo_base64():
 logo_src = get_logo_base64()
 logo_html = (
     f'<img src="{logo_src}" alt="Logo" '
-    f'style="width:72px;height:72px;border-radius:50%;object-fit:cover;background:transparent;flex-shrink:0;" />'
+    f'style="width:74px;height:74px;border-radius:50%;object-fit:contain;background:#ffffff;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,0.25);flex-shrink:0;" />'
     if logo_src
-    else '<div style="width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;flex-shrink:0;">🏥</div>'
+    else '<div style="width:74px;height:74px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;flex-shrink:0;">🏥</div>'
 )
 
 st.markdown(f"""
@@ -284,17 +297,19 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # -----------------------------------------------------------------------------
-# 4. SECRETS, AUTH & BACKEND CONNECTION
+# 4. SECRETS, AUTH (3 STAFF SUPPORT) & BACKEND CONNECTION
 # -----------------------------------------------------------------------------
 APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "")
-STAFF_NAMES = st.secrets.get("STAFF_NAMES", ["Staff 1", "Staff 2"])
+_raw_staff_names = st.secrets.get("STAFF_NAMES", ["Eswara Rao", "Hemachandra", "Dinesh"])
+STAFF_NAMES = [str(s).strip() for s in _raw_staff_names if str(s).strip()]
 
 _DEFAULT_STAFF_PIN_MAP = {
-    "staff 1": "2222",
-    "staff 2": "3333",
     "eswara rao": "2222",
     "hemachandra": "3333",
     "dinesh": "4444",
+    "staff 1": "2222",
+    "staff 2": "3333",
+    "staff 3": "4444",
 }
 _secret_pin_map = st.secrets.get("STAFF_PINS", {})
 STAFF_PIN_MAP = {k.strip().lower(): str(v).strip() for k, v in _DEFAULT_STAFF_PIN_MAP.items()}
@@ -318,7 +333,7 @@ def _cached_get_all_data(url: str, cache_epoch: int):
     if not url:
         return {"status": "error", "message": "APPS_SCRIPT_URL not set in Streamlit Secrets."}
     try:
-        resp = requests.post(url, json={"action": "get_all_data"}, timeout=10)
+        resp = requests.post(url, json={"action": "get_all_data"}, timeout=12)
         return resp.json()
     except Exception as e:
         return {"status": "error", "message": f"Connection error: {str(e)}"}
@@ -358,7 +373,7 @@ def render_login_gate():
     with mid_col:
         with st.container(border=True):
             st.markdown("### Staff & Owner Login")
-            st.caption("Authorized Staff (2) and Owner access only.")
+            st.caption(f"Authorized Staff ({len(STAFF_NAMES)}) and Owner access only.")
 
             role_choice = st.selectbox("Login As", ["Staff", "Owner"], key="login_role_select")
             is_owner_role = role_choice == "Owner"
@@ -480,7 +495,7 @@ def call_backend(payload: dict):
         enriched["deleted_by"] = auth_user
 
     try:
-        resp = _HTTP_SESSION.post(APPS_SCRIPT_URL, json=enriched, timeout=10)
+        resp = _HTTP_SESSION.post(APPS_SCRIPT_URL, json=enriched, timeout=12)
         res_json = resp.json()
         if res_json.get("status") == "success":
             bump_cache_epoch()
@@ -501,7 +516,17 @@ def reset_form_keys(keys_to_clear):
                 del st.session_state[d_key]
         st.session_state[f"_ver_{k}"] = cur_ver + 1
 
-def amount_input(label: str, key: str, default_val: float = None, on_enter_callback=None) -> float:
+def parse_amt(raw_val) -> float:
+    cleaned = str(raw_val or "").replace(",", "").strip()
+    if not cleaned:
+        return 0.0
+    try:
+        return max(0.0, float(cleaned))
+    except ValueError:
+        return 0.0
+
+def amount_input(label: str, key: str, default_val: float = None) -> float:
+    """Zero-reruns amount box inside st.form — saves ONLY when Save button is pressed."""
     wkey = _widget_key(key)
     init_str = f"{default_val:.2f}" if (default_val is not None and default_val > 0) else ""
     raw_val = st.text_input(
@@ -509,7 +534,6 @@ def amount_input(label: str, key: str, default_val: float = None, on_enter_callb
         value=init_str,
         placeholder="0.00",
         key=wkey,
-        on_change=on_enter_callback,
     )
     cleaned = str(raw_val).replace(",", "").strip()
     if not cleaned:
@@ -517,7 +541,6 @@ def amount_input(label: str, key: str, default_val: float = None, on_enter_callb
     try:
         return max(0.0, float(cleaned))
     except ValueError:
-        st.caption("Enter numbers only.")
         return 0.0
 
 def format_ddmmyyyy(d_val) -> str:
@@ -584,27 +607,54 @@ def _extract_year_and_seq(raw_id: str, fallback_date_str: str = ""):
     return (int(yr_str) if yr_str else date.today().year, 10**9, False)
 
 def format_short_id(raw_id: str, prefix: str = "", date_str: str = "", idx_one_based: int = 1) -> str:
+    """Preserves original sheet entry_id without renumbering after deletions."""
     s = str(raw_id or "").strip().upper()
+    if s:
+        return s
     p = str(prefix).strip().upper()
-    if not p and "-" in s:
-        p = s.split("-", 1)[0].strip()
-    digits = "".join(ch for ch in s if ch.isdigit())
-    if len(digits) >= 6 and digits[:4].isdigit() and 2000 <= int(digits[:4]) <= 2099 and len(digits) <= 10:
-        return f"{p}-{digits}" if p else s
     yr_str = date_str[:4] if (len(str(date_str)) >= 4 and str(date_str)[:4].isdigit()) else str(date.today().year)
     return f"{p}-{yr_str}{idx_one_based:02d}" if p else s
 
-def generate_sequential_entry_id(prefix: str, df: pd.DataFrame, id_col: str = "entry_id", target_date_obj=None) -> str:
+def generate_sequential_entry_id(
+    prefix: str,
+    df: pd.DataFrame,
+    id_col: str = "entry_id",
+    target_date_obj=None,
+    df_audit: pd.DataFrame = None,
+    sheet_name: str = "",
+) -> str:
+    """Checks both active sheet AND Audit_Logs so deleted entry_ids are NEVER reused."""
     yr = target_date_obj.year if isinstance(target_date_obj, date) else date.today().year
     p = str(prefix).strip().upper()
     max_seq = 0
-    if df is not None and not df.empty and id_col in df.columns:
-        for raw_id in df[id_col].dropna().astype(str):
+
+    def _scan_series(series_obj):
+        nonlocal max_seq
+        if series_obj is None:
+            return
+        for raw_id in series_obj.dropna().astype(str):
             s = raw_id.strip().upper()
             yr_n, seq_n, is_yr_seq = _extract_year_and_seq(s)
             if s.startswith(f"{p}-") and is_yr_seq and yr_n == yr:
                 max_seq = max(max_seq, seq_n)
-    return f"{p}-{yr}{max_seq + 1:02d}"
+
+    if df is not None and not df.empty and id_col in df.columns:
+        _scan_series(df[id_col])
+
+    # Also scan Audit_Logs (including deleted entries) so deleted IDs never repeat
+    if df_audit is not None and not df_audit.empty and "entry_id" in df_audit.columns:
+        if sheet_name and "sheet_name" in df_audit.columns:
+            aud_sub = df_audit[df_audit["sheet_name"].astype(str).str.strip().str.lower() == sheet_name.strip().lower()]
+            _scan_series(aud_sub["entry_id"])
+        else:
+            _scan_series(df_audit["entry_id"])
+
+    # Also track highest issued ID in current session
+    sess_key = f"_max_issued_{p}_{yr}"
+    sess_max = int(st.session_state.get(sess_key, 0))
+    next_seq = max(max_seq, sess_max) + 1
+    st.session_state[sess_key] = next_seq
+    return f"{p}-{yr}{next_seq:02d}"
 
 def sort_sequential_df(df: pd.DataFrame, id_col: str = "entry_id", ascending: bool = True) -> pd.DataFrame:
     if df is None or df.empty:
@@ -716,7 +766,7 @@ def render_editable_entries_table(
             with row_cols[-1]:
                 b1, b2 = st.columns(2)
                 with b1:
-                    if st.button("✏️", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}", help="Edit"):
+                    if st.button("✏️", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}", help="Modify"):
                         st.session_state[edit_state_key] = None if is_editing else real_id
                         st.rerun()
                 with b2:
@@ -730,14 +780,14 @@ def render_editable_entries_table(
                     if res_d.get("status") == "success":
                         if st.session_state.get(edit_state_key) == real_id:
                             st.session_state[edit_state_key] = None
-                        st.toast("Entry deleted.")
+                        st.toast(f"Deleted {real_id} (ID locked from reuse).")
                         st.rerun()
                     else:
                         st.error(res_d.get("message"))
 
             if is_editing:
                 with st.container(border=True):
-                    st.markdown(f"**Edit Entry: `{row_disp[id_col]}`**")
+                    st.markdown(f"**Modify Entry: `{row_disp[id_col]}`**")
                     ed_cols = st.columns(min(4, max(2, len(editable_fields))))
                     updated_vals = {}
                     for f_i, f_spec in enumerate(editable_fields):
@@ -819,11 +869,11 @@ def render_editable_entries_table(
                             {**final_updates, "change_details": _change_summary, "actor_name": _actor_u, "actor_role": _role_u},
                             id_col,
                             add_action,
-                            target_id_for_sheet=str(row_disp[id_col]),
+                            target_id_for_sheet=real_id,
                         )
                         if res_u.get("status") == "success":
                             st.session_state[edit_state_key] = None
-                            st.toast("Changes saved.")
+                            st.toast("Changes saved & sheet totals updated.")
                             st.rerun()
                         else:
                             st.error(res_u.get("message"))
@@ -874,40 +924,6 @@ def append_grand_total_row(df: pd.DataFrame) -> pd.DataFrame:
         total_row[col] = round(float(pd.to_numeric(clean_df[col], errors="coerce").fillna(0.0).sum()), 2)
     return pd.concat([clean_df, pd.DataFrame([total_row])], ignore_index=True)
 
-def render_report_downloads(prefix_key, filename_base, df, summary_rows=None):
-    df_with_gt = append_grand_total_row(df) if (df is not None and not df.empty) else None
-    csv_bytes = df_with_gt.to_csv(index=False).encode("utf-8-sig") if (df_with_gt is not None and not df_with_gt.empty) else "No records found\n".encode("utf-8-sig")
-    xlsx_sheets = {filename_base[:28]: df_with_gt if df_with_gt is not None else df}
-    xlsx_summary = list(summary_rows) if summary_rows else None
-    xlsx_bytes = build_excel_bytes(xlsx_sheets, summary_rows=xlsx_summary)
-    if xlsx_bytes is not None:
-        c1, c2 = st.columns(2)
-        c1.download_button(
-            label=f"Download Excel ({filename_base}.xlsx)",
-            data=xlsx_bytes,
-            file_name=f"{filename_base}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
-            key=f"dl_xlsx_{prefix_key}",
-        )
-        c2.download_button(
-            label=f"Download CSV ({filename_base}.csv)",
-            data=csv_bytes,
-            file_name=f"{filename_base}.csv",
-            mime="text/csv",
-            use_container_width=True,
-            key=f"dl_csv_{prefix_key}",
-        )
-    else:
-        st.download_button(
-            label=f"Download CSV ({filename_base}.csv)",
-            data=csv_bytes,
-            file_name=f"{filename_base}.csv",
-            mime="text/csv",
-            use_container_width=True,
-            key=f"dl_csv_{prefix_key}",
-        )
-
 # -----------------------------------------------------------------------------
 # 5. LOGIN & DATA LOAD
 # -----------------------------------------------------------------------------
@@ -942,7 +958,7 @@ df_exp = to_num(df_exp, ["cash_amount"])
 df_handover = to_num(df_handover, ["opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter"])
 
 # -----------------------------------------------------------------------------
-# 6. FOCUSED 4-TAB NAVIGATION
+# 6. CENTERED 4-TAB NAVIGATION
 # -----------------------------------------------------------------------------
 TABS = [
     "1. Patient Counter (Dr + OP)",
@@ -952,12 +968,16 @@ TABS = [
 ]
 
 prev_selected_tab = st.session_state.get("_prev_selected_tab", None)
-selected_tab = st.radio(
-    "Select Section",
-    TABS,
-    horizontal=True,
-    key="main_nav_tab_radio",
-)
+_, _nav_center_col, _ = st.columns([0.6, 8.8, 0.6])
+with _nav_center_col:
+    selected_tab = st.radio(
+        "Select Section",
+        TABS,
+        horizontal=True,
+        label_visibility="collapsed",
+        key="main_nav_tab_radio",
+    )
+
 if prev_selected_tab == "4. Reports & Audit" and selected_tab != "4. Reports & Audit":
     st.session_state["owner_unlocked"] = False
 st.session_state["_prev_selected_tab"] = selected_tab
@@ -980,6 +1000,7 @@ st.markdown("<hr style='margin:4px 0 10px 0;opacity:0.2;'>", unsafe_allow_html=T
 
 EXPENSE_CATEGORY_OPTIONS = [
     "Select",
+    "Distributor Payment",
     "Tea & Tiffin",
     "Covers & Stationery",
     "Cleaning & Maintenance",
@@ -989,60 +1010,44 @@ EXPENSE_CATEGORY_OPTIONS = [
 ]
 
 # =============================================================================
-# TAB 1: 1. Patient Counter (Dr Fees + Medicine OP Sale Together)
+# TAB 1: 1. Patient Counter (Fast Batch Form — Saves ONLY on Button Click)
 # =============================================================================
 if selected_tab == "1. Patient Counter (Dr + OP)":
     st.subheader("1. Patient Counter — Dr Fees & Medicine Sale")
-    st.caption("Enter Patient Name, Dr Fees (Cash/PhonePe) and Medicine Amount (Cash/PhonePe) in one place. If Doctor is not available, leave Dr Fees as 0 and enter Medicine Amount only.")
+    st.caption("Fill Patient Name, Dr Fees (Cash/PhonePe) and Medicine Amount (Cash/PhonePe). Nothing saves until you click 'Save Patient Entry'.")
 
-    def _submit_counter():
-        st.session_state["_trigger_save_counter"] = True
+    with st.form("patient_counter_batch_form", clear_on_submit=False):
+        c1, c2, c3, c4 = st.columns([1.1, 1.4, 1.2, 1.1])
+        with c1:
+            cnt_date = st.date_input("Date*", value=date.today(), format="DD/MM/YYYY", key=_widget_key("cnt_date"))
+        with c2:
+            cnt_patient = st.text_input("Patient Name*", placeholder="Ramesh / Walk-in Customer", key=_widget_key("cnt_patient"))
+        with c3:
+            cnt_doctor = st.text_input("Doctor Name", value=DEFAULT_DOCTOR_NAME, key=_widget_key("cnt_doctor"))
+        with c4:
+            cnt_staff = render_staff_selector("Staff Name", "cnt_staff")
 
-    c1, c2, c3, c4 = st.columns([1.1, 1.4, 1.2, 1.1])
-    with c1:
-        cnt_date = st.date_input(
-            "Date*",
-            value=date.today(),
-            format="DD/MM/YYYY",
-            key="cnt_date",
-            on_change=reset_form_keys,
-            args=(["cnt_patient", "cnt_dr_cash", "cnt_dr_phonepe", "cnt_med_cash", "cnt_med_phonepe", "cnt_notes"],),
-        )
-    with c2:
-        cnt_patient = st.text_input("Patient Name*", placeholder="Ramesh / Walk-in Customer", key=_widget_key("cnt_patient"))
-    with c3:
-        cnt_doctor = st.text_input("Doctor Name", value=DEFAULT_DOCTOR_NAME, key=_widget_key("cnt_doctor"))
-    with c4:
-        cnt_staff = render_staff_selector("Staff Name", "cnt_staff")
+        f1, f2, f3, f4 = st.columns(4)
+        with f1:
+            dr_cash = amount_input("Dr Fee Cash (₹)", key="cnt_dr_cash")
+        with f2:
+            dr_phonepe = amount_input("Dr Fee PhonePe (₹)", key="cnt_dr_phonepe")
+        with f3:
+            med_cash = amount_input("Medicine Cash (₹)", key="cnt_med_cash")
+        with f4:
+            med_phonepe = amount_input("Medicine PhonePe (₹)", key="cnt_med_phonepe")
 
-    # Single-line compact amount entry for Dr Fees + Medicine Amount
-    f1, f2, f3, f4, f5 = st.columns([1, 1, 1, 1, 1.2])
-    with f1:
-        dr_cash = amount_input("Dr Fee Cash (₹)", key="cnt_dr_cash", on_enter_callback=_submit_counter)
-    with f2:
-        dr_phonepe = amount_input("Dr Fee PhonePe (₹)", key="cnt_dr_phonepe", on_enter_callback=_submit_counter)
-    with f3:
-        med_cash = amount_input("Medicine Cash (₹)", key="cnt_med_cash", on_enter_callback=_submit_counter)
-    with f4:
-        med_phonepe = amount_input("Medicine PhonePe (₹)", key="cnt_med_phonepe", on_enter_callback=_submit_counter)
+        cnt_notes = st.text_input("Notes (Optional)", placeholder="Rx / Walk-in medicine only", key=_widget_key("cnt_notes"))
 
-    dr_total = dr_cash + dr_phonepe
-    med_total = med_cash + med_phonepe
-    grand_total = dr_total + med_total
-
-    with f5:
-        st.metric("Patient Total", f"₹{grand_total:,.2f}", delta=f"Dr ₹{dr_total:,.0f} | Med ₹{med_total:,.0f}")
-
-    cnt_notes = st.text_input("Notes (Optional)", placeholder="Rx / Walk-in medicine only", key=_widget_key("cnt_notes"), on_change=_submit_counter)
+        save_cnt_clicked = st.form_submit_button("Save Patient Entry", type="primary", use_container_width=True)
 
     sel_iso = to_iso_date(cnt_date)
-    next_pt_id = generate_sequential_entry_id("PT", df_counter, "entry_id", cnt_date)
-    next_dr_id = generate_sequential_entry_id("DR", df_dr, "entry_id", cnt_date)
-    next_op_id = generate_sequential_entry_id("OP", df_op, "entry_id", cnt_date)
-
-    save_cnt_clicked = st.button("Save Patient Entry", type="primary", use_container_width=True, key="btn_save_cnt") or st.session_state.pop("_trigger_save_counter", False)
 
     if save_cnt_clicked:
+        dr_total = dr_cash + dr_phonepe
+        med_total = med_cash + med_phonepe
+        grand_total = dr_total + med_total
+
         if not cnt_date:
             st.warning("Please select a date.")
         elif not cnt_patient.strip():
@@ -1050,6 +1055,10 @@ if selected_tab == "1. Patient Counter (Dr + OP)":
         elif grand_total <= 0:
             st.warning("Enter Dr Fees or Medicine Amount (Cash / PhonePe) before saving.")
         else:
+            next_pt_id = generate_sequential_entry_id("PT", df_counter, "entry_id", cnt_date, df_audit=df_audit, sheet_name="Patient_Counter")
+            next_dr_id = generate_sequential_entry_id("DR", df_dr, "entry_id", cnt_date, df_audit=df_audit, sheet_name="Dr_Fees")
+            next_op_id = generate_sequential_entry_id("OP", df_op, "entry_id", cnt_date, df_audit=df_audit, sheet_name="OP_Sales")
+
             res = call_backend({
                 "action": "add_patient_counter",
                 "entry_id": next_pt_id,
@@ -1070,7 +1079,7 @@ if selected_tab == "1. Patient Counter (Dr + OP)":
             })
             if res.get("status") == "success":
                 reset_form_keys(["cnt_patient", "cnt_dr_cash", "cnt_dr_phonepe", "cnt_med_cash", "cnt_med_phonepe", "cnt_notes"])
-                st.toast(f"Saved {cnt_patient.strip()}: Dr ₹{dr_total:,.0f} + Med ₹{med_total:,.0f}")
+                st.toast(f"Saved {next_pt_id} ({cnt_patient.strip()}): Total ₹{grand_total:,.0f}")
                 st.rerun()
             else:
                 st.error(res.get("message"))
@@ -1090,7 +1099,7 @@ if selected_tab == "1. Patient Counter (Dr + OP)":
         m4.metric("Total PhonePe Collected", f"₹{(d_dr_p + d_med_p):,.0f}")
 
     if not df_counter.empty:
-        st.markdown("#### Patient Counter Entries (Edit / Delete)")
+        st.markdown("#### Patient Counter Entries (Modify / Delete)")
         def _recalc_counter(orig, upd):
             dc = float(upd.get("dr_cash", 0.0))
             dp = float(upd.get("dr_phonepe", 0.0))
@@ -1107,7 +1116,7 @@ if selected_tab == "1. Patient Counter (Dr + OP)":
             id_col="entry_id",
             prefix="PT",
             add_action="add_patient_counter",
-            display_cols_override=["entry_id", "date", "staff_name", "patient_name", "dr_cash", "dr_phonepe", "med_cash", "med_phonepe", "grand_total"],
+            display_cols_override=["entry_id", "date", "staff_name", "patient_name", "dr_cash", "dr_phonepe", "dr_total", "med_cash", "med_phonepe", "med_total", "grand_total"],
             editable_fields=[
                 {"name": "date", "label": "Date", "type": "date"},
                 {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
@@ -1122,27 +1131,24 @@ if selected_tab == "1. Patient Counter (Dr + OP)":
         )
 
 # =============================================================================
-# TAB 2: 2. Expenditure (Cash Only)
+# TAB 2: 2. Expenditure (Cash Only — Fast Batch Form with Distributor Payment)
 # =============================================================================
 elif selected_tab == "2. Expenditure (Cash)":
     st.subheader("2. Expenditure (Cash Only)")
 
-    def _submit_exp():
-        st.session_state["_trigger_save_exp"] = True
+    with st.form("expenditure_batch_form", clear_on_submit=False):
+        c1, c2 = st.columns(2)
+        with c1:
+            exp_date = st.date_input("Date*", value=date.today(), format="DD/MM/YYYY", key=_widget_key("exp_date"))
+            exp_category = st.selectbox("Expense Category*", EXPENSE_CATEGORY_OPTIONS, index=0, key=_widget_key("exp_cat_select"))
+        with c2:
+            exp_staff = render_staff_selector("Staff Name", "exp_staff")
+            exp_cash_amt = amount_input("Cash Expenditure (₹)*", key="exp_cash_amt")
 
-    c1, c2 = st.columns(2)
-    with c1:
-        exp_date = st.date_input("Date*", value=date.today(), format="DD/MM/YYYY", key="exp_date", on_change=reset_form_keys, args=(["exp_cash_amt", "exp_notes"],))
-        exp_category = st.selectbox("Expense Category*", EXPENSE_CATEGORY_OPTIONS, index=0, key=_widget_key("exp_cat_select"))
-    with c2:
-        exp_staff = render_staff_selector("Staff Name", "exp_staff")
-        exp_cash_amt = amount_input("Cash Expenditure (₹)*", key="exp_cash_amt", on_enter_callback=_submit_exp)
-
-    exp_notes = st.text_input("Description*", placeholder="Tea, Covers, Auto, etc.", key=_widget_key("exp_notes"), on_change=_submit_exp)
+        exp_notes = st.text_input("Description*", placeholder="Distributor name, Tea, Covers, Auto, etc.", key=_widget_key("exp_notes"))
+        save_exp_clicked = st.form_submit_button("Save Cash Expenditure", type="primary", use_container_width=True)
 
     sel_iso = to_iso_date(exp_date)
-    next_exp_id = generate_sequential_entry_id("EXP", df_exp, "entry_id", exp_date)
-    save_exp_clicked = st.button("Save Cash Expenditure", type="primary", use_container_width=True, key="btn_save_exp") or st.session_state.pop("_trigger_save_exp", False)
 
     if save_exp_clicked:
         if not exp_date:
@@ -1152,6 +1158,7 @@ elif selected_tab == "2. Expenditure (Cash)":
         elif exp_cash_amt <= 0:
             st.warning("Enter Cash amount.")
         else:
+            next_exp_id = generate_sequential_entry_id("EXP", df_exp, "entry_id", exp_date, df_audit=df_audit, sheet_name="Expenditures")
             res = call_backend({
                 "action": "add_expenditure",
                 "entry_id": next_exp_id,
@@ -1163,13 +1170,13 @@ elif selected_tab == "2. Expenditure (Cash)":
             })
             if res.get("status") == "success":
                 reset_form_keys(["exp_cash_amt", "exp_notes", "exp_cat_select"])
-                st.toast(f"Saved Cash Expenditure: ₹{exp_cash_amt:,.2f}")
+                st.toast(f"Saved {next_exp_id} ({exp_category}): ₹{exp_cash_amt:,.2f}")
                 st.rerun()
             else:
                 st.error(res.get("message"))
 
     if not df_exp.empty:
-        st.markdown("#### Cash Expenditure Entries")
+        st.markdown("#### Cash Expenditure Entries (Modify / Delete)")
         render_editable_entries_table(
             tab_key="exp",
             sheet_name="Expenditures",
@@ -1189,17 +1196,14 @@ elif selected_tab == "2. Expenditure (Cash)":
         )
 
 # =============================================================================
-# TAB 3: 3. Owner Handover (End-of-Day Closing & Staff-Wise Breakdown)
+# TAB 3: 3. Owner Handover (End-of-Day Closing & All-Staff Breakdown)
 # =============================================================================
 elif selected_tab == "3. Owner Handover":
     st.subheader("3. End-of-Day Owner Handover")
 
-    def _submit_ho():
-        st.session_state["_trigger_save_ho"] = True
-
     c1, c2 = st.columns(2)
     with c1:
-        ho_date = st.date_input("Date*", value=date.today(), format="DD/MM/YYYY", key="ho_date", on_change=reset_form_keys, args=(["ho_open", "ho_actual", "ho_amt", "ho_notes"],))
+        ho_date = st.date_input("Date*", value=date.today(), format="DD/MM/YYYY", key="ho_date")
     with c2:
         ho_staff = render_staff_selector("Handover By (Staff)", "ho_staff")
 
@@ -1212,7 +1216,6 @@ elif selected_tab == "3. Owner Handover":
         if not prev_rows.empty:
             suggested_open = float(prev_rows.iloc[0]["retained_in_counter"])
 
-    # Calculate totals from Patient_Counter (or fallback to Dr_Fees + OP_Sales if Counter is empty)
     day_cnt = df_counter[df_counter["date"].astype(str).str.strip() == sel_d_str] if not df_counter.empty else pd.DataFrame()
     if not day_cnt.empty:
         dr_c = float(day_cnt["dr_cash"].sum())
@@ -1231,6 +1234,7 @@ elif selected_tab == "3. Owner Handover":
     total_cash_in = dr_c + op_c
     total_phonepe_in = dr_p + op_p
     total_cash_out = exp_c
+    expected_cash_default = suggested_open + total_cash_in - total_cash_out
 
     s1, s2, s3, s4 = st.columns(4)
     s1.metric("Dr Fees (Cash / UPI)", f"₹{dr_c:,.0f} / ₹{dr_p:,.0f}")
@@ -1238,9 +1242,9 @@ elif selected_tab == "3. Owner Handover":
     s3.metric("Total Collection", f"₹{(total_cash_in + total_phonepe_in):,.0f}", delta=f"Cash ₹{total_cash_in:,.0f} | UPI ₹{total_phonepe_in:,.0f}")
     s4.metric("Cash Expenditure", f"₹{total_cash_out:,.0f}")
 
-    # Staff-wise summary for the day (both staff members)
+    # Staff-wise summary for the day (All 3 Staff)
     if not day_cnt.empty or not day_exp.empty:
-        st.markdown("#### Staff-Wise Day Summary (Both Staff)")
+        st.markdown("#### Staff-Wise Day Summary")
         staff_summary_rows = []
         all_day_staff = sorted(list(set(
             (day_cnt["staff_name"].dropna().astype(str).tolist() if not day_cnt.empty else []) +
@@ -1269,31 +1273,24 @@ elif selected_tab == "3. Owner Handover":
             st.dataframe(pd.DataFrame(staff_summary_rows), use_container_width=True, hide_index=True)
 
     st.divider()
-    col_l, col_r = st.columns(2)
-    with col_l:
-        opening_cash = amount_input("Opening Counter Cash (₹)", key="ho_open", default_val=suggested_open, on_enter_callback=_submit_ho)
-        expected_cash = opening_cash + total_cash_in - total_cash_out
-        st.info(f"**Expected Cash in Counter:** ₹{expected_cash:,.2f}")
-        actual_cash = amount_input("Actual Cash Counted (₹)", key="ho_actual", default_val=max(0.0, expected_cash), on_enter_callback=_submit_ho)
+    with st.form("handover_batch_form", clear_on_submit=False):
+        col_l, col_r = st.columns(2)
+        with col_l:
+            opening_cash = amount_input("Opening Counter Cash (₹)", key=f"ho_open_{sel_d_str}", default_val=suggested_open)
+            st.info(f"**Expected Cash (with Opening ₹{suggested_open:,.0f}):** ₹{expected_cash_default:,.2f}")
+            actual_cash = amount_input("Actual Cash Counted (₹)", key=f"ho_actual_{sel_d_str}", default_val=max(0.0, expected_cash_default))
 
-    with col_r:
-        handover_amt = amount_input("Cash Handover to Owner (₹)", key="ho_amt", default_val=max(0.0, actual_cash), on_enter_callback=_submit_ho)
-        retained_cash = actual_cash - handover_amt
-        st.success(f"**Retained in Counter (Next Day):** ₹{retained_cash:,.2f}")
-        ho_notes = st.text_input("Notes", placeholder="End of day handover", key=_widget_key("ho_notes"), on_change=_submit_ho)
+        with col_r:
+            handover_amt = amount_input("Cash Handover to Owner (₹)", key=f"ho_amt_{sel_d_str}", default_val=max(0.0, expected_cash_default))
+            ho_notes = st.text_input("Notes", placeholder="End of day handover", key=f"ho_notes_{sel_d_str}")
 
-    cash_diff = actual_cash - expected_cash
-    if cash_diff < 0:
-        st.error(f"Cash Shortage: ₹{cash_diff:,.2f}")
-    elif cash_diff > 0:
-        st.warning(f"Cash Excess: +₹{cash_diff:,.2f}")
-    else:
-        st.success("Cash Tally Matched Perfectly.")
+        save_ho_clicked = st.form_submit_button("Save Owner Handover", type="primary", use_container_width=True)
 
-    next_ho_id = generate_sequential_entry_id("HO", df_handover, "entry_id", ho_date)
-    save_ho_clicked = st.button("Save Owner Handover", type="primary", use_container_width=True, key="btn_save_ho") or st.session_state.pop("_trigger_save_ho", False)
+    expected_cash = opening_cash + total_cash_in - total_cash_out
+    retained_cash = actual_cash - handover_amt
 
     if save_ho_clicked:
+        next_ho_id = generate_sequential_entry_id("HO", df_handover, "entry_id", ho_date, df_audit=df_audit, sheet_name="Owner_Handovers")
         res = call_backend({
             "action": "add_handover",
             "entry_id": next_ho_id,
@@ -1310,7 +1307,7 @@ elif selected_tab == "3. Owner Handover":
             "notes": ho_notes.strip(),
         })
         if res.get("status") == "success":
-            st.toast("Owner Handover saved.")
+            st.toast(f"Saved {next_ho_id} & updated sheet totals.")
             st.rerun()
         else:
             st.error(res.get("message"))
@@ -1388,7 +1385,7 @@ Next Day Counter Cash: ₹{retained_cash:,.0f}"""
     )
 
     if not df_handover.empty:
-        st.markdown("#### Owner Handover History")
+        st.markdown("#### Owner Handover History (Modify / Delete)")
         def _recalc_ho(orig, upd):
             act = float(upd.get("actual_cash", 0.0))
             ho_a = float(upd.get("handover_to_owner", 0.0))
