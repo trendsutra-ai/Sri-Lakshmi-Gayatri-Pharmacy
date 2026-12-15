@@ -224,38 +224,37 @@ st.markdown("""
             width: 100% !important;
             min-width: 0 !important;
         }
-        /* Compact Mobile Entry Cards */
-        .mob-entry-card {
-            border: 1px solid rgba(94, 234, 212, 0.24);
-            border-radius: 10px;
-            padding: 9px 11px;
-            background: rgba(255, 255, 255, 0.03);
-            margin-bottom: 6px;
-        }
-        .mob-card-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 0.82rem;
-            color: #99f6e4;
-            font-weight: 700;
-            margin-bottom: 3px;
-        }
-        .mob-card-main {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 0.96rem;
-            font-weight: 800;
-            color: #ffffff;
-            margin-bottom: 3px;
-        }
-        .mob-card-sub {
-            font-size: 0.80rem;
-            color: #cbd5e1;
-        }
         .desktop-tbl-wrap {
             display: none !important;
+        }
+        .mob-table-scroll {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            border: 1px solid rgba(94, 234, 212, 0.25);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.02);
+            margin-bottom: 6px;
+        }
+        .mob-grid-table {
+            width: 100%;
+            min-width: 640px;
+            border-collapse: collapse;
+            font-size: 0.80rem;
+        }
+        .mob-grid-table th {
+            text-align: left;
+            padding: 6px 8px;
+            color: #5eead4;
+            font-weight: 700;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+            white-space: nowrap;
+        }
+        .mob-grid-table td {
+            padding: 6px 8px;
+            color: #f4f4f5;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+            white-space: nowrap;
         }
     }
 
@@ -1130,46 +1129,29 @@ def sort_sequential_df(df: pd.DataFrame, id_col: str = "entry_id", ascending: bo
     out["_seq_sort"] = out.apply(_sort_key, axis=1)
     return out.sort_values(by="_seq_sort", ascending=ascending).drop(columns=["_seq_sort"]).reset_index(drop=True)
 
-def _format_mobile_card_html(tab_key: str, row_disp: pd.Series) -> str:
-    eid = str(row_disp.get("entry_id", ""))
-    dt_str = format_ddmmyyyy(row_disp.get("date", ""))
-    stf = str(row_disp.get("staff_name", ""))
-    if tab_key == "cnt":
-        pname = str(row_disp.get("patient_name", ""))
-        gtot = float(row_disp.get("grand_total", 0.0))
-        dr_c = float(row_disp.get("dr_cash", 0.0))
-        dr_p = float(row_disp.get("dr_phonepe", 0.0))
-        md_c = float(row_disp.get("med_cash", 0.0))
-        md_p = float(row_disp.get("med_phonepe", 0.0))
-        return f"""
-        <div class="mob-entry-card">
-            <div class="mob-card-top"><span>{eid} • {dt_str}</span><span>{stf}</span></div>
-            <div class="mob-card-main"><span>{pname}</span><span>₹{gtot:,.0f}</span></div>
-            <div class="mob-card-sub">Dr: ₹{dr_c:,.0f} Cash / ₹{dr_p:,.0f} UPI &nbsp;|&nbsp; Med: ₹{md_c:,.0f} Cash / ₹{md_p:,.0f} UPI</div>
-        </div>
-        """
-    elif tab_key == "exp":
-        cat = str(row_disp.get("category", ""))
-        amt = float(row_disp.get("cash_amount", 0.0))
-        nts = str(row_disp.get("notes", ""))
-        return f"""
-        <div class="mob-entry-card">
-            <div class="mob-card-top"><span>{eid} • {dt_str}</span><span>{stf}</span></div>
-            <div class="mob-card-main"><span>{cat}</span><span>₹{amt:,.0f}</span></div>
-            <div class="mob-card-sub">{nts if nts else 'Cash Expenditure'}</div>
-        </div>
-        """
-    else:
-        act = float(row_disp.get("actual_cash", 0.0))
-        ho_a = float(row_disp.get("handover_to_owner", 0.0))
-        ret = float(row_disp.get("retained_in_counter", 0.0))
-        return f"""
-        <div class="mob-entry-card">
-            <div class="mob-card-top"><span>{eid} • {dt_str}</span><span>{stf}</span></div>
-            <div class="mob-card-main"><span>Handover: ₹{ho_a:,.0f}</span><span>Retained: ₹{ret:,.0f}</span></div>
-            <div class="mob-card-sub">Actual Cash Counted: ₹{act:,.0f}</div>
-        </div>
-        """
+def _build_mobile_html_table(disp_df: pd.DataFrame, base_cols: list, id_col: str) -> str:
+    th_html = "".join(f"<th>{c}</th>" for c in base_cols)
+    body_rows = []
+    for r_i in range(len(disp_df)):
+        row_d = disp_df.iloc[r_i]
+        tds = []
+        for c in base_cols:
+            v = row_d[c]
+            if c == "date":
+                s_v = format_ddmmyyyy(v)
+            elif isinstance(v, (int, float)) and c != id_col:
+                s_v = f"₹{float(v):,.0f}" if float(v).is_integer() else f"₹{float(v):,.2f}"
+            else:
+                s_v = str(v)
+            tds.append(f"<td>{s_v}</td>")
+        body_rows.append("<tr>" + "".join(tds) + "</tr>")
+    return (
+        "<div class='mobile-cards-wrap mob-table-scroll'>"
+        "<table class='mob-grid-table'>"
+        f"<thead><tr>{th_html}</tr></thead>"
+        f"<tbody>{''.join(body_rows)}</tbody>"
+        "</table></div>"
+    )
 
 def render_editable_entries_table(
     tab_key: str,
@@ -1215,6 +1197,8 @@ def render_editable_entries_table(
     if allow_edit_delete:
         col_weights.append(1.05)
 
+    st.markdown(_build_mobile_html_table(disp_df, base_cols, id_col), unsafe_allow_html=True)
+
     with st.container():
         st.markdown("<div class='desktop-tbl-wrap tbl-card'>", unsafe_allow_html=True)
         hdr_cols = st.columns(col_weights)
@@ -1229,8 +1213,6 @@ def render_editable_entries_table(
             row_raw = raw_sorted.iloc[r_idx].to_dict()
             real_id = str(row_raw.get(id_col, "")).strip()
             is_editing = (editing_real_id == real_id and real_id != "")
-
-            st.markdown(f"<div class='mobile-cards-wrap'>{_format_mobile_card_html(tab_key, row_disp)}</div>", unsafe_allow_html=True)
 
             row_cols = st.columns(col_weights)
             for idx_c, c in enumerate(base_cols):
@@ -1890,10 +1872,22 @@ elif selected_tab == "3. Owner Handover":
     day_exp = df_exp[df_exp["date"].astype(str).str.strip() == sel_d_str] if not df_exp.empty else pd.DataFrame()
     exp_c = float(day_exp["cash_amount"].sum()) if not day_exp.empty else 0.0
 
+    df_counter = st.session_state["store_counter"]
+    df_op = st.session_state["store_op"]
+    df_dr = st.session_state["store_dr"]
+    df_exp = st.session_state["store_exp"]
+    df_handover = st.session_state["store_handover"]
+
     total_cash_in = dr_c + op_c
     total_phonepe_in = dr_p + op_p
     total_cash_out = exp_c
     expected_cash_default = suggested_open + total_cash_in - total_cash_out
+
+    _ho_snap_key = f"_ho_calc_snap_{sel_d_str}"
+    if expected_cash_default > 0 or _ho_snap_key not in st.session_state:
+        st.session_state[_ho_snap_key] = expected_cash_default
+    if expected_cash_default <= 0 and float(st.session_state.get(_ho_snap_key, 0.0)) > 0:
+        expected_cash_default = float(st.session_state[_ho_snap_key])
 
     s1, s2 = st.columns(2)
     s1.metric("Dr Fees (Cash / UPI)", f"₹{dr_c:,.0f} / ₹{dr_p:,.0f}")
