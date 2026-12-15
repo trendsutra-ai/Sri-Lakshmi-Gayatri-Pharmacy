@@ -171,6 +171,40 @@ st.markdown("""
         margin: 0 !important;
     }
 
+    /* Unified Clean Table Styling for Both Mobile & Desktop */
+    .slgm-tbl-scroll {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        border: 1px solid rgba(94, 234, 212, 0.28);
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.025);
+        margin-bottom: 8px;
+    }
+    .slgm-clean-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+    }
+    .slgm-clean-table thead th {
+        text-align: left;
+        padding: 8px 10px;
+        color: #5eead4;
+        font-weight: 700;
+        background: rgba(15, 118, 110, 0.16);
+        border-bottom: 1px solid rgba(94, 234, 212, 0.28);
+        white-space: nowrap !important;
+    }
+    .slgm-clean-table tbody td {
+        padding: 7px 10px;
+        color: #f4f4f5;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        white-space: nowrap !important;
+    }
+    .slgm-clean-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
     /* Mobile-First Responsive Styling (<= 768px) */
     @media (max-width: 768px) {
         .block-container {
@@ -193,7 +227,6 @@ st.markdown("""
         .banner-subtitle {
             font-size: 0.78rem !important;
         }
-        /* 2x2 Clean Grid Navigation on Mobile */
         div[data-testid="stRadio"] div[role="radiogroup"] {
             display: grid !important;
             grid-template-columns: 1fr 1fr !important;
@@ -214,7 +247,6 @@ st.markdown("""
             border: 1px solid rgba(94, 234, 212, 0.25) !important;
             border-radius: 8px !important;
         }
-        /* Keep 2-column paired inputs side-by-side on mobile */
         [data-testid="stForm"] [data-testid="stHorizontalBlock"] {
             display: grid !important;
             grid-template-columns: 1fr 1fr !important;
@@ -224,43 +256,12 @@ st.markdown("""
             width: 100% !important;
             min-width: 0 !important;
         }
-        .desktop-tbl-wrap {
-            display: none !important;
-        }
-        .mob-table-scroll {
-            width: 100%;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-            border: 1px solid rgba(94, 234, 212, 0.25);
-            border-radius: 10px;
-            background: rgba(255, 255, 255, 0.02);
-            margin-bottom: 6px;
-        }
-        .mob-grid-table {
-            width: 100%;
-            min-width: 640px;
-            border-collapse: collapse;
+        .slgm-clean-table {
             font-size: 0.80rem;
         }
-        .mob-grid-table th {
-            text-align: left;
+        .slgm-clean-table thead th,
+        .slgm-clean-table tbody td {
             padding: 6px 8px;
-            color: #5eead4;
-            font-weight: 700;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-            white-space: nowrap;
-        }
-        .mob-grid-table td {
-            padding: 6px 8px;
-            color: #f4f4f5;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-            white-space: nowrap;
-        }
-    }
-
-    @media (min-width: 769px) {
-        .mobile-cards-wrap {
-            display: none !important;
         }
     }
 
@@ -292,29 +293,6 @@ st.markdown("""
         align-items: center;
     }
 
-    .tbl-card {
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        border-radius: 8px;
-        padding: 6px 10px;
-        background: rgba(255, 255, 255, 0.02);
-        margin-bottom: 8px;
-    }
-    .tbl-cell {
-        white-space: nowrap !important;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        font-size: 0.86rem !important;
-        padding: 3px 0;
-    }
-    .tbl-hdr {
-        white-space: nowrap !important;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        font-size: 0.84rem !important;
-        font-weight: 700 !important;
-        color: #5eead4;
-        padding-bottom: 2px;
-    }
     .section-hdr-title {
         font-size: 1.12rem;
         font-weight: 700;
@@ -1129,36 +1107,67 @@ def sort_sequential_df(df: pd.DataFrame, id_col: str = "entry_id", ascending: bo
     out["_seq_sort"] = out.apply(_sort_key, axis=1)
     return out.sort_values(by="_seq_sort", ascending=ascending).drop(columns=["_seq_sort"]).reset_index(drop=True)
 
-def _build_mobile_html_table(disp_df: pd.DataFrame, base_cols: list, id_col: str) -> str:
-    body_rows = []
-    for r_i in range(len(disp_df)):
-        row_d = disp_df.iloc[r_i]
-        eid = str(row_d.get(id_col, ""))
-        if "patient_name" in disp_df.columns:
-            main_lbl = str(row_d.get("patient_name", ""))
-            tot_val = float(row_d.get("grand_total", row_d.get("total", 0.0)) or 0.0)
-            dr_c = float(row_d.get("dr_cash", 0.0) or 0.0)
-            dr_p = float(row_d.get("dr_phonepe", 0.0) or 0.0)
-            md_c = float(row_d.get("med_cash", 0.0) or 0.0)
-            md_p = float(row_d.get("med_phonepe", 0.0) or 0.0)
-            sub_txt = f"Dr ₹{dr_c:,.0f}+₹{dr_p:,.0f} | Med ₹{md_c:,.0f}+₹{md_p:,.0f}"
-        elif "category" in disp_df.columns:
-            main_lbl = str(row_d.get("category", ""))
-            tot_val = float(row_d.get("cash_amount", 0.0) or 0.0)
-            sub_txt = str(row_d.get("notes", "") or row_d.get("staff_name", ""))
-        else:
-            main_lbl = str(row_d.get("staff_name", ""))
-            tot_val = float(row_d.get("handover_to_owner", row_d.get("actual_cash", 0.0)) or 0.0)
-            ret_v = float(row_d.get("retained_in_counter", 0.0) or 0.0)
-            sub_txt = f"Retained: ₹{ret_v:,.0f}"
-        tot_str = f"₹{tot_val:,.0f}" if float(tot_val).is_integer() else f"₹{tot_val:,.2f}"
-        body_rows.append(
-            f"<tr><td><b>{eid}</b></td><td>{main_lbl}</td><td>{sub_txt}</td><td style='text-align:right;font-weight:700;color:#5eead4;'>{tot_str}</td></tr>"
-        )
+def _fmt_inr(val) -> str:
+    f = float(val or 0.0)
+    return f"₹{f:,.0f}" if f.is_integer() else f"₹{f:,.2f}"
+
+def _build_unified_clean_table(disp_df: pd.DataFrame, tab_key: str, id_col: str) -> str:
+    if tab_key.startswith("cnt"):
+        headers = ["entry_id", "date", "staff_name", "patient_name", "dr_cash/phonepe", "med_cash/phonepe", "grand_total"]
+        rows_html = []
+        for r_i in range(len(disp_df)):
+            r = disp_df.iloc[r_i]
+            eid = str(r.get(id_col, ""))
+            dt = format_ddmmyyyy(r.get("date", ""))
+            stf = str(r.get("staff_name", ""))
+            pat = str(r.get("patient_name", ""))
+            dr_cp = f"{_fmt_inr(r.get('dr_cash', 0))} / {_fmt_inr(r.get('dr_phonepe', 0))}"
+            med_cp = f"{_fmt_inr(r.get('med_cash', 0))} / {_fmt_inr(r.get('med_phonepe', 0))}"
+            gtot = _fmt_inr(r.get("grand_total", 0))
+            rows_html.append(
+                f"<tr><td><b>{eid}</b></td><td>{dt}</td><td>{stf}</td><td>{pat}</td>"
+                f"<td>{dr_cp}</td><td>{med_cp}</td><td style='font-weight:700;color:#5eead4;'>{gtot}</td></tr>"
+            )
+    elif tab_key.startswith("exp"):
+        headers = ["entry_id", "date", "staff_name", "category", "cash_amount", "notes"]
+        rows_html = []
+        for r_i in range(len(disp_df)):
+            r = disp_df.iloc[r_i]
+            eid = str(r.get(id_col, ""))
+            dt = format_ddmmyyyy(r.get("date", ""))
+            stf = str(r.get("staff_name", ""))
+            cat = str(r.get("category", ""))
+            amt = _fmt_inr(r.get("cash_amount", 0))
+            nts = str(r.get("notes", ""))
+            rows_html.append(
+                f"<tr><td><b>{eid}</b></td><td>{dt}</td><td>{stf}</td><td>{cat}</td>"
+                f"<td style='font-weight:700;color:#5eead4;'>{amt}</td><td>{nts}</td></tr>"
+            )
+    else:
+        headers = ["entry_id", "date", "staff_name", "opening_cash", "cash/upi_in", "cash_out", "actual_cash", "handover_to_owner", "retained"]
+        rows_html = []
+        for r_i in range(len(disp_df)):
+            r = disp_df.iloc[r_i]
+            eid = str(r.get(id_col, ""))
+            dt = format_ddmmyyyy(r.get("date", ""))
+            stf = str(r.get("staff_name", ""))
+            opn = _fmt_inr(r.get("opening_cash", 0))
+            in_cu = f"{_fmt_inr(r.get('total_cash_in', 0))} / {_fmt_inr(r.get('total_phonepe_in', 0))}"
+            cout = _fmt_inr(r.get("total_cash_out", 0))
+            act = _fmt_inr(r.get("actual_cash", 0))
+            ho = _fmt_inr(r.get("handover_to_owner", 0))
+            ret = _fmt_inr(r.get("retained_in_counter", 0))
+            rows_html.append(
+                f"<tr><td><b>{eid}</b></td><td>{dt}</td><td>{stf}</td><td>{opn}</td><td>{in_cu}</td>"
+                f"<td>{cout}</td><td>{act}</td><td style='font-weight:700;color:#5eead4;'>{ho}</td><td>{ret}</td></tr>"
+            )
+
+    th_str = "".join(f"<th>{h}</th>" for h in headers)
     return (
-        "<div class='mobile-cards-wrap mob-table-scroll'>"
-        "<table class='mob-grid-table' style='min-width:100%;'>"
-        f"<tbody>{''.join(body_rows)}</tbody>"
+        "<div class='slgm-tbl-scroll'>"
+        "<table class='slgm-clean-table'>"
+        f"<thead><tr>{th_str}</tr></thead>"
+        f"<tbody>{''.join(rows_html)}</tbody>"
         "</table></div>"
     )
 
@@ -1189,74 +1198,49 @@ def render_editable_entries_table(
     edit_state_key = f"editing_row_{tab_key}"
     editing_real_id = st.session_state.get(edit_state_key, None)
 
-    default_hide = {"notes", "_seq_sort", "created_at", "updated_at", "actor_role"}
-    if display_cols_override:
-        base_cols = [c for c in display_cols_override if c in disp_df.columns]
-    else:
-        base_cols = [c for c in disp_df.columns if c not in default_hide]
+    st.markdown(_build_unified_clean_table(disp_df, tab_key, id_col), unsafe_allow_html=True)
 
-    col_weights = []
-    for c in base_cols:
-        if c in (id_col, "date"):
-            col_weights.append(1.15)
-        elif c in ("staff_name", "patient_name", "doctor_name", "category", "actor_name"):
-            col_weights.append(1.35)
-        else:
-            col_weights.append(1.0)
     if allow_edit_delete:
-        col_weights.append(1.05)
-
-    st.markdown(_build_mobile_html_table(disp_df, base_cols, id_col), unsafe_allow_html=True)
-
-    with st.container():
-        st.markdown("<div class='desktop-tbl-wrap tbl-card'>", unsafe_allow_html=True)
-        hdr_cols = st.columns(col_weights)
-        for idx_c, c in enumerate(base_cols):
-            hdr_cols[idx_c].markdown(f"<div class='tbl-hdr' title='{c}'>{c}</div>", unsafe_allow_html=True)
-        if allow_edit_delete:
-            hdr_cols[-1].markdown("<div class='tbl-hdr'>Actions</div>", unsafe_allow_html=True)
-        st.markdown("<hr style='margin:2px 0 5px 0;opacity:0.25;'></div>", unsafe_allow_html=True)
-
-        for r_idx in range(len(disp_df)):
-            row_disp = disp_df.iloc[r_idx]
-            row_raw = raw_sorted.iloc[r_idx].to_dict()
-            real_id = str(row_raw.get(id_col, "")).strip()
-            is_editing = (editing_real_id == real_id and real_id != "")
-
-            row_cols = st.columns(col_weights)
-            for idx_c, c in enumerate(base_cols):
-                val = row_disp[c]
-                if c == "date":
-                    val_str = format_ddmmyyyy(val)
-                elif isinstance(val, (int, float)) and c != id_col:
-                    val_str = f"₹{float(val):,.0f}" if float(val).is_integer() else f"₹{float(val):,.2f}"
-                else:
-                    val_str = str(val)
-                row_cols[idx_c].markdown(f"<div class='desktop-tbl-wrap tbl-cell' title='{val_str}'>{val_str}</div>", unsafe_allow_html=True)
-
-            del_clicked = False
-            if allow_edit_delete:
-                with row_cols[-1]:
-                    b1, b2 = st.columns(2)
-                    with b1:
-                        if st.button("✏️ Edit", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}", help="Modify", use_container_width=True):
-                            st.session_state[edit_state_key] = None if is_editing else real_id
-                            st.rerun()
-                    with b2:
-                        del_clicked = st.button("🗑️ Del", key=f"dl_btn_{tab_key}_{r_idx}_{real_id}", help="Delete", use_container_width=True)
-
-            if del_clicked and real_id:
-                _delete_local_row(sheet_name, real_id)
-                _append_local_audit("DELETE", sheet_name, real_id, "Deleted entry")
-                fire_and_forget_backend({"action": "delete_entry", "sheet_name": sheet_name, "entry_id": real_id, "date": str(row_raw.get("date", ""))})
-                if st.session_state.get(edit_state_key) == real_id:
-                    st.session_state[edit_state_key] = None
-                st.toast(f"Deleted {real_id}")
+        sel_ids = [str(raw_sorted.iloc[i].get(id_col, "")).strip() for i in range(len(disp_df))]
+        sel_labels = [
+            f"{disp_df.iloc[i].get(id_col, '')} — {disp_df.iloc[i].get('patient_name', disp_df.iloc[i].get('category', disp_df.iloc[i].get('staff_name', '')))}"
+            for i in range(len(disp_df))
+        ]
+        id_to_label = dict(zip(sel_ids, sel_labels))
+        chosen_real_id = st.selectbox(
+            "Select Entry to Edit / Delete",
+            options=sel_ids,
+            format_func=lambda x: id_to_label.get(x, x),
+            key=f"sel_entry_{tab_key}",
+            label_visibility="collapsed",
+        )
+        act_c1, act_c2 = st.columns(2)
+        with act_c1:
+            is_editing_cur = (editing_real_id == chosen_real_id and chosen_real_id != "")
+            if st.button("✏️ Edit Selected", key=f"ed_sel_btn_{tab_key}", use_container_width=True):
+                st.session_state[edit_state_key] = None if is_editing_cur else chosen_real_id
                 st.rerun()
+        with act_c2:
+            del_clicked = st.button("🗑️ Delete Selected", key=f"dl_sel_btn_{tab_key}", use_container_width=True)
 
-            if allow_edit_delete and is_editing:
+        if del_clicked and chosen_real_id:
+            target_row = raw_sorted[raw_sorted[id_col].astype(str).str.strip() == chosen_real_id]
+            d_val = str(target_row.iloc[0].get("date", "")) if not target_row.empty else ""
+            _delete_local_row(sheet_name, chosen_real_id)
+            _append_local_audit("DELETE", sheet_name, chosen_real_id, "Deleted entry")
+            fire_and_forget_backend({"action": "delete_entry", "sheet_name": sheet_name, "entry_id": chosen_real_id, "date": d_val})
+            if st.session_state.get(edit_state_key) == chosen_real_id:
+                st.session_state[edit_state_key] = None
+            st.toast(f"Deleted {chosen_real_id}")
+            st.rerun()
+
+        if editing_real_id:
+            match_rows = raw_sorted[raw_sorted[id_col].astype(str).str.strip() == str(editing_real_id).strip()]
+            if not match_rows.empty:
+                row_raw = match_rows.iloc[0].to_dict()
+                real_id = str(editing_real_id).strip()
                 with st.container(border=True):
-                    st.markdown(f"**Modify Entry: `{row_disp[id_col]}`**")
+                    st.markdown(f"**Modify Entry: `{real_id}`**")
                     ed_cols = st.columns(min(4, max(2, len(editable_fields))))
                     updated_vals = {}
                     for f_i, f_spec in enumerate(editable_fields):
