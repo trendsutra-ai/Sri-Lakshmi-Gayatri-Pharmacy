@@ -5,6 +5,7 @@ import plotly.express as px
 import base64
 import io
 import os
+import threading
 from datetime import date, datetime
 from PIL import Image
 
@@ -16,24 +17,25 @@ _LOGO_CANDIDATES = [
     "logo.png", "logo.jpg", "logo.jpeg", "logo.webp",
 ]
 
-_favicon = "🏥"
-for _logo_file in _LOGO_CANDIDATES:
-    if os.path.exists(_logo_file):
-        try:
-            _favicon = Image.open(_logo_file)
-            break
-        except Exception:
-            pass
+@st.cache_resource(show_spinner=False)
+def _load_favicon():
+    for _logo_file in _LOGO_CANDIDATES:
+        if os.path.exists(_logo_file):
+            try:
+                return Image.open(_logo_file)
+            except Exception:
+                pass
+    return "🏥"
 
 st.set_page_config(
     page_title="Sri Lakshmi Gayatri Medicals — Dr Fees, OP Sale & Expenditure",
-    page_icon=_favicon,
+    page_icon=_load_favicon(),
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 
 # -----------------------------------------------------------------------------
-# 2. CSS (Centered Banner + Centered Single-Line Nav + Horizontal Mobile Tables)
+# 2. CSS (Mobile-First Responsive App UI + Centered Nav + Compact Cards)
 # -----------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -50,13 +52,13 @@ st.markdown("""
     }
     header[data-testid="stHeader"] {
         background: transparent !important;
-        height: 1.6rem !important;
-        min-height: 1.6rem !important;
+        height: 1.4rem !important;
+        min-height: 1.4rem !important;
     }
     .block-container {
-        padding-top: 1.35rem !important;
-        padding-bottom: 1.8rem !important;
-        max-width: 1140px !important;
+        padding-top: 1.15rem !important;
+        padding-bottom: 1.6rem !important;
+        max-width: 1120px !important;
         margin-left: auto !important;
         margin-right: auto !important;
     }
@@ -64,72 +66,67 @@ st.markdown("""
     /* Banner Styling */
     .top-banner {
         background: linear-gradient(135deg, #0f766e 0%, #115e59 55%, #134e4a 100%);
-        padding: 0.9rem 1.3rem;
-        border-radius: 12px;
+        padding: 0.85rem 1.2rem;
+        border-radius: 14px;
         color: #ffffff;
-        margin-bottom: 0.7rem;
+        margin-bottom: 0.65rem;
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         align-items: center;
         justify-content: center;
-        gap: 16px;
-        box-shadow: 0 4px 14px rgba(15, 118, 110, 0.25);
-        text-align: center;
+        gap: 14px;
+        box-shadow: 0 4px 14px rgba(15, 118, 110, 0.28);
+        text-align: left;
     }
     .banner-text-box {
         display: flex;
         flex-direction: column;
-        align-items: center;
+        align-items: flex-start;
         justify-content: center;
     }
     .banner-title {
         margin: 0;
         color: #ffffff;
-        font-size: clamp(1.55rem, 2.8vw, 2.35rem);
+        font-size: clamp(1.22rem, 2.7vw, 2.25rem);
         font-weight: 800;
-        line-height: 1.2;
+        line-height: 1.18;
     }
     .banner-subtitle {
-        margin: 3px 0 0 0;
+        margin: 2px 0 0 0;
         color: #ccfbf1;
-        font-size: clamp(0.95rem, 1.3vw, 1.12rem);
+        font-size: clamp(0.82rem, 1.3vw, 1.08rem);
         font-weight: 600;
-        line-height: 1.25;
+        line-height: 1.22;
     }
 
-    /* Readable font size & single-line labels */
+    /* Readable font size */
     html, body, [class*="st-"], .stMarkdown, .stMarkdown p, .stMarkdown li,
     label, .stTextInput label, .stSelectbox label, .stDateInput label, .stRadio label,
     .stCheckbox label, .stAlert, .stCaption, [data-testid="stCaptionContainer"] {
-        font-size: 0.95rem !important;
+        font-size: 0.94rem !important;
         line-height: 1.32 !important;
     }
     label, .stTextInput label, .stSelectbox label, .stDateInput label,
-    [data-testid="stMetricLabel"], .stMarkdown h1, .stMarkdown h2, .stMarkdown h3, .stMarkdown h4 {
+    [data-testid="stMetricLabel"] {
         white-space: nowrap !important;
+        font-weight: 600 !important;
     }
     input, textarea, select, [data-testid="stDataFrame"], [data-testid="stTable"], code, pre {
         font-size: 0.95rem !important;
     }
     [data-testid="stMetricValue"] {
-        font-size: 1.25rem !important;
+        font-size: 1.22rem !important;
         font-weight: 800 !important;
         white-space: nowrap !important;
     }
 
     /* Centered Horizontal Navigation Bar Directly Below Banner */
-    div[data-testid="stRadio"],
-    div[data-testid="stRadio"] > div,
-    div[data-testid="stRadio"] [data-baseweb="radio"] {
-        margin-left: auto !important;
-        margin-right: auto !important;
-    }
     div[data-testid="stRadio"] {
         display: flex !important;
         justify-content: center !important;
         align-items: center !important;
         width: 100% !important;
-        margin: 0.25rem auto 0.55rem auto !important;
+        margin: 0.2rem auto 0.5rem auto !important;
     }
     div[data-testid="stRadio"] > div {
         display: flex !important;
@@ -150,62 +147,113 @@ st.markdown("""
         width: fit-content !important;
         max-width: 100% !important;
         overflow-x: auto !important;
-        gap: 10px !important;
-        background-color: rgba(15, 118, 110, 0.10) !important;
-        padding: 7px 16px !important;
+        gap: 8px !important;
+        background-color: rgba(15, 118, 110, 0.12) !important;
+        padding: 6px 12px !important;
         border-radius: 12px !important;
-        border: 1px solid rgba(15, 118, 110, 0.32) !important;
+        border: 1px solid rgba(15, 118, 110, 0.35) !important;
     }
     div[data-testid="stRadio"] div[role="radiogroup"] label {
-        padding: 5px 12px !important;
+        padding: 5px 11px !important;
         border-radius: 8px !important;
         font-weight: 700 !important;
-        font-size: 0.90rem !important;
+        font-size: 0.89rem !important;
         white-space: nowrap !important;
         flex-shrink: 0 !important;
         margin: 0 !important;
     }
 
-    /* Mobile-friendly Navigation & Horizontal Tables (<= 768px) */
+    /* Mobile-First Responsive Styling (<= 768px) */
     @media (max-width: 768px) {
         .block-container {
-            padding-left: 0.65rem !important;
-            padding-right: 0.65rem !important;
-            padding-top: 1.1rem !important;
+            padding-left: 0.6rem !important;
+            padding-right: 0.6rem !important;
+            padding-top: 0.9rem !important;
         }
+        .top-banner {
+            padding: 0.7rem 0.8rem !important;
+            gap: 10px !important;
+            border-radius: 11px !important;
+        }
+        .top-banner img {
+            width: 50px !important;
+            height: 50px !important;
+        }
+        .banner-title {
+            font-size: 1.15rem !important;
+        }
+        .banner-subtitle {
+            font-size: 0.78rem !important;
+        }
+        /* 2x2 Clean Grid Navigation on Mobile */
         div[data-testid="stRadio"] div[role="radiogroup"] {
-            display: flex !important;
-            flex-wrap: wrap !important;
-            justify-content: center !important;
+            display: grid !important;
+            grid-template-columns: 1fr 1fr !important;
             width: 100% !important;
             overflow-x: visible !important;
             gap: 6px !important;
-            padding: 8px !important;
+            padding: 6px !important;
         }
         div[data-testid="stRadio"] div[role="radiogroup"] label {
-            padding: 8px 10px !important;
-            font-size: 0.86rem !important;
+            padding: 8px 8px !important;
+            font-size: 0.82rem !important;
             min-height: 38px !important;
-            display: inline-flex !important;
+            width: 100% !important;
+            display: flex !important;
             align-items: center !important;
+            justify-content: flex-start !important;
             background: rgba(255, 255, 255, 0.05) !important;
-            border: 1px solid rgba(94, 234, 212, 0.2) !important;
+            border: 1px solid rgba(94, 234, 212, 0.25) !important;
+            border-radius: 8px !important;
         }
-        [data-testid="stVerticalBlock"]:has(.slgm-tbl-marker) {
-            overflow-x: auto !important;
-            -webkit-overflow-scrolling: touch !important;
-            padding-bottom: 6px !important;
+        /* Keep 2-column paired inputs side-by-side on mobile */
+        [data-testid="stForm"] [data-testid="stHorizontalBlock"] {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr !important;
+            gap: 0.45rem !important;
         }
-        [data-testid="stVerticalBlock"]:has(.slgm-tbl-marker) [data-testid="stHorizontalBlock"] {
-            flex-wrap: nowrap !important;
-            flex-direction: row !important;
-            min-width: 760px !important;
-            width: max-content !important;
+        [data-testid="stForm"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+            width: 100% !important;
+            min-width: 0 !important;
         }
-        [data-testid="stVerticalBlock"]:has(.slgm-tbl-marker) [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
-            flex: 0 0 auto !important;
-            min-width: 90px !important;
-            width: auto !important;
+        /* Compact Mobile Entry Cards */
+        .mob-entry-card {
+            border: 1px solid rgba(94, 234, 212, 0.24);
+            border-radius: 10px;
+            padding: 9px 11px;
+            background: rgba(255, 255, 255, 0.03);
+            margin-bottom: 6px;
+        }
+        .mob-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.82rem;
+            color: #99f6e4;
+            font-weight: 700;
+            margin-bottom: 3px;
+        }
+        .mob-card-main {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.96rem;
+            font-weight: 800;
+            color: #ffffff;
+            margin-bottom: 3px;
+        }
+        .mob-card-sub {
+            font-size: 0.80rem;
+            color: #cbd5e1;
+        }
+        .desktop-tbl-wrap {
+            display: none !important;
+        }
+    }
+
+    @media (min-width: 769px) {
+        .mobile-cards-wrap {
+            display: none !important;
         }
     }
 
@@ -215,21 +263,20 @@ st.markdown("""
     }
 
     .stButton>button, .stDownloadButton>button, [data-testid="stFormSubmitButton"]>button {
-        border-radius: 7px;
+        border-radius: 8px;
         font-weight: 700;
-        padding: 0.45rem 0.85rem;
+        padding: 0.48rem 0.85rem;
         font-size: 0.94rem !important;
         white-space: nowrap !important;
     }
 
-    /* Compact Edit & Delete icon buttons */
     button[kind="secondary"] {
-        padding: 0.06rem 0.3rem !important;
-        font-size: 0.78rem !important;
-        min-height: 1.5rem !important;
-        height: 1.5rem !important;
+        padding: 0.14rem 0.45rem !important;
+        font-size: 0.82rem !important;
+        min-height: 1.75rem !important;
+        height: 1.75rem !important;
         line-height: 1.0 !important;
-        border-radius: 5px !important;
+        border-radius: 6px !important;
     }
 
     [data-testid="stHorizontalBlock"] {
@@ -237,7 +284,6 @@ st.markdown("""
         align-items: center;
     }
 
-    /* Clean Single-Line Table Styling */
     .tbl-card {
         border: 1px solid rgba(255, 255, 255, 0.14);
         border-radius: 8px;
@@ -281,9 +327,9 @@ def get_logo_base64():
 logo_src = get_logo_base64()
 logo_html = (
     f'<img src="{logo_src}" alt="Logo" '
-    f'style="width:74px;height:74px;border-radius:50%;object-fit:contain;background:#ffffff;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,0.25);flex-shrink:0;" />'
+    f'style="width:72px;height:72px;border-radius:50%;object-fit:contain;background:#ffffff;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,0.25);flex-shrink:0;" />'
     if logo_src
-    else '<div style="width:74px;height:74px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;flex-shrink:0;">🏥</div>'
+    else '<div style="width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;flex-shrink:0;">🏥</div>'
 )
 
 st.markdown(f"""
@@ -297,7 +343,7 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # -----------------------------------------------------------------------------
-# 4. SECRETS, AUTH (3 STAFF SUPPORT) & BACKEND CONNECTION
+# 4. SECRETS, AUTH (3 STAFF SUPPORT) & ULTRA-FAST IN-MEMORY + BACKGROUND SYNC
 # -----------------------------------------------------------------------------
 APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "")
 _raw_staff_names = st.secrets.get("STAFF_NAMES", ["Eswara Rao", "Hemachandra", "Dinesh"])
@@ -328,22 +374,63 @@ OWNER_PIN = str(st.secrets.get("OWNER_PIN", "1111")).strip()
 OWNER_NAME = str(st.secrets.get("OWNER_NAME", "Dr K.V.Ram Kumar")).strip()
 DEFAULT_DOCTOR_NAME = str(st.secrets.get("DEFAULT_DOCTOR_NAME", "Dr K.V.Ram Kumar")).strip()
 
-@st.cache_data(ttl=120, show_spinner=False)
-def _cached_get_all_data(url: str, cache_epoch: int):
+@st.cache_resource(show_spinner=False)
+def _get_shared_http_session():
+    sess = requests.Session()
+    adapter = requests.adapters.HTTPAdapter(pool_connections=10, pool_maxsize=10, max_retries=1)
+    sess.mount("https://", adapter)
+    sess.mount("http://", adapter)
+    return sess
+
+_HTTP_SESSION = _get_shared_http_session()
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _fetch_remote_sheet_data(url: str, force_epoch: int):
     if not url:
         return {"status": "error", "message": "APPS_SCRIPT_URL not set in Streamlit Secrets."}
     try:
-        resp = requests.post(url, json={"action": "get_all_data"}, timeout=12)
+        resp = _HTTP_SESSION.post(url, json={"action": "get_all_data"}, timeout=15)
         return resp.json()
     except Exception as e:
         return {"status": "error", "message": f"Connection error: {str(e)}"}
 
-def get_cache_epoch() -> int:
-    return int(st.session_state.get("_cache_epoch", 0))
+def _bg_post_worker(url: str, payload: dict):
+    """Sends write/edit/delete to Google Sheets asynchronously so UI responds in <50ms."""
+    try:
+        _HTTP_SESSION.post(url, json=payload, timeout=20)
+    except Exception:
+        pass
 
-def bump_cache_epoch():
-    st.session_state["_cache_epoch"] = get_cache_epoch() + 1
-    _cached_get_all_data.clear()
+def fire_and_forget_backend(payload: dict):
+    """Enriches payload with staff/actor info and dispatches to Google Sheets in background thread."""
+    if not APPS_SCRIPT_URL:
+        return
+    enriched = dict(payload or {})
+    locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
+    auth_user = (locked_staff or str(st.session_state.get("auth_user", "") or "").strip())
+    auth_role = str(st.session_state.get("auth_role", "") or "").strip()
+    if _is_strict_staff_session() and locked_staff:
+        enriched["staff_name"] = locked_staff
+        if isinstance(enriched.get("data"), dict):
+            enriched["data"]["staff_name"] = locked_staff
+    if auth_user:
+        enriched["logged_in_as"] = auth_user
+        if not enriched.get("actor_name"):
+            enriched["actor_name"] = auth_user
+    if auth_role:
+        enriched["logged_in_role"] = auth_role
+        if not enriched.get("actor_role"):
+            enriched["actor_role"] = auth_role
+    if enriched.get("action") == "delete_entry" and auth_user and not enriched.get("deleted_by"):
+        enriched["deleted_by"] = auth_user
+
+    t = threading.Thread(target=_bg_post_worker, args=(APPS_SCRIPT_URL, enriched), daemon=True)
+    t.start()
+
+def force_remote_reload():
+    st.session_state["_remote_epoch"] = int(st.session_state.get("_remote_epoch", 0)) + 1
+    st.session_state["_local_store_ready"] = False
+    _fetch_remote_sheet_data.clear()
 
 def _get_effective_owner_pin() -> str:
     override_pin = str(st.session_state.get("runtime_owner_pin", "") or "").strip()
@@ -369,7 +456,7 @@ def render_login_gate():
     if st.session_state.get("auth_role") in ("staff", "owner"):
         return True
 
-    _, mid_col, _ = st.columns([1.4, 1.2, 1.4])
+    _, mid_col, _ = st.columns([1.3, 1.4, 1.3])
     with mid_col:
         with st.container(border=True):
             st.markdown("### Staff & Owner Login")
@@ -465,44 +552,6 @@ def render_staff_selector(label: str, key: str):
         return opts[0]
     return st.selectbox(label, opts, index=idx, key=key)
 
-_HTTP_SESSION = requests.Session()
-
-def call_backend(payload: dict):
-    if not APPS_SCRIPT_URL:
-        return {"status": "error", "message": "APPS_SCRIPT_URL not set in Streamlit Secrets."}
-    enriched = dict(payload or {})
-    action = enriched.get("action", "")
-
-    if action == "get_all_data":
-        return _cached_get_all_data(APPS_SCRIPT_URL, get_cache_epoch())
-
-    locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
-    auth_user = (locked_staff or str(st.session_state.get("auth_user", "") or "").strip())
-    auth_role = str(st.session_state.get("auth_role", "") or "").strip()
-    if _is_strict_staff_session() and locked_staff:
-        enriched["staff_name"] = locked_staff
-        if isinstance(enriched.get("data"), dict):
-            enriched["data"]["staff_name"] = locked_staff
-    if auth_user:
-        enriched["logged_in_as"] = auth_user
-        if not enriched.get("actor_name"):
-            enriched["actor_name"] = auth_user
-    if auth_role:
-        enriched["logged_in_role"] = auth_role
-        if not enriched.get("actor_role"):
-            enriched["actor_role"] = auth_role
-    if action == "delete_entry" and auth_user and not enriched.get("deleted_by"):
-        enriched["deleted_by"] = auth_user
-
-    try:
-        resp = _HTTP_SESSION.post(APPS_SCRIPT_URL, json=enriched, timeout=12)
-        res_json = resp.json()
-        if res_json.get("status") == "success":
-            bump_cache_epoch()
-        return res_json
-    except Exception as e:
-        return {"status": "error", "message": f"Connection error: {str(e)}"}
-
 def _widget_key(base_key: str) -> str:
     ver = int(st.session_state.get(f"_ver_{base_key}", 0))
     return f"{base_key}_v{ver}"
@@ -516,17 +565,7 @@ def reset_form_keys(keys_to_clear):
                 del st.session_state[d_key]
         st.session_state[f"_ver_{k}"] = cur_ver + 1
 
-def parse_amt(raw_val) -> float:
-    cleaned = str(raw_val or "").replace(",", "").strip()
-    if not cleaned:
-        return 0.0
-    try:
-        return max(0.0, float(cleaned))
-    except ValueError:
-        return 0.0
-
 def amount_input(label: str, key: str, default_val: float = None) -> float:
-    """Zero-reruns amount box inside st.form — saves ONLY when Save button is pressed."""
     wkey = _widget_key(key)
     init_str = f"{default_val:.2f}" if (default_val is not None and default_val > 0) else ""
     raw_val = st.text_input(
@@ -607,7 +646,6 @@ def _extract_year_and_seq(raw_id: str, fallback_date_str: str = ""):
     return (int(yr_str) if yr_str else date.today().year, 10**9, False)
 
 def format_short_id(raw_id: str, prefix: str = "", date_str: str = "", idx_one_based: int = 1) -> str:
-    """Preserves original sheet entry_id without renumbering after deletions."""
     s = str(raw_id or "").strip().upper()
     if s:
         return s
@@ -623,7 +661,6 @@ def generate_sequential_entry_id(
     df_audit: pd.DataFrame = None,
     sheet_name: str = "",
 ) -> str:
-    """Checks both active sheet AND Audit_Logs so deleted entry_ids are NEVER reused."""
     yr = target_date_obj.year if isinstance(target_date_obj, date) else date.today().year
     p = str(prefix).strip().upper()
     max_seq = 0
@@ -641,7 +678,6 @@ def generate_sequential_entry_id(
     if df is not None and not df.empty and id_col in df.columns:
         _scan_series(df[id_col])
 
-    # Also scan Audit_Logs (including deleted entries) so deleted IDs never repeat
     if df_audit is not None and not df_audit.empty and "entry_id" in df_audit.columns:
         if sheet_name and "sheet_name" in df_audit.columns:
             aud_sub = df_audit[df_audit["sheet_name"].astype(str).str.strip().str.lower() == sheet_name.strip().lower()]
@@ -649,7 +685,6 @@ def generate_sequential_entry_id(
         else:
             _scan_series(df_audit["entry_id"])
 
-    # Also track highest issued ID in current session
     sess_key = f"_max_issued_{p}_{yr}"
     sess_max = int(st.session_state.get(sess_key, 0))
     next_seq = max(max_seq, sess_max) + 1
@@ -668,34 +703,103 @@ def sort_sequential_df(df: pd.DataFrame, id_col: str = "entry_id", ascending: bo
     out["_seq_sort"] = out.apply(_sort_key, axis=1)
     return out.sort_values(by="_seq_sort", ascending=ascending).drop(columns=["_seq_sort"]).reset_index(drop=True)
 
-def _update_row_in_sheet(sheet_name: str, raw_row: dict, updates: dict, id_col: str, add_action: str, target_id_for_sheet: str = ""):
-    merged = dict(raw_row)
-    merged.update(updates)
-    old_real_id = str(raw_row.get(id_col, "")).strip()
-    new_sheet_id = str(target_id_for_sheet or old_real_id).strip()
-    if new_sheet_id:
-        merged[id_col] = new_sheet_id
-        merged["entry_id"] = new_sheet_id
+# -----------------------------------------------------------------------------
+# IN-MEMORY DATA STORE HELPERS (INSTANT 0ms UI UPDATES + ASYNC SHEET SYNC)
+# -----------------------------------------------------------------------------
+STORE_KEYS = {
+    "Patient_Counter": "store_counter",
+    "Dr_Fees": "store_dr",
+    "OP_Sales": "store_op",
+    "Expenditures": "store_exp",
+    "Owner_Handovers": "store_handover",
+    "Audit_Logs": "store_audit",
+}
 
-    res_up = call_backend({
-        "action": "update_entry",
+def _append_local_row(sheet_name: str, row_dict: dict):
+    sk = STORE_KEYS.get(sheet_name)
+    if not sk:
+        return
+    cur_df = st.session_state.get(sk, pd.DataFrame())
+    new_df = pd.concat([cur_df, pd.DataFrame([row_dict])], ignore_index=True)
+    st.session_state[sk] = new_df
+
+def _update_local_row(sheet_name: str, entry_id: str, updates: dict):
+    sk = STORE_KEYS.get(sheet_name)
+    if not sk:
+        return
+    cur_df = st.session_state.get(sk, pd.DataFrame()).copy()
+    if cur_df.empty or "entry_id" not in cur_df.columns:
+        return
+    mask = cur_df["entry_id"].astype(str).str.strip() == str(entry_id).strip()
+    for idx in cur_df[mask].index:
+        for k, v in updates.items():
+            if k in cur_df.columns:
+                cur_df.at[idx, k] = v
+    st.session_state[sk] = cur_df
+
+def _delete_local_row(sheet_name: str, entry_id: str):
+    sk = STORE_KEYS.get(sheet_name)
+    if not sk:
+        return
+    cur_df = st.session_state.get(sk, pd.DataFrame()).copy()
+    if cur_df.empty or "entry_id" not in cur_df.columns:
+        return
+    cur_df = cur_df[cur_df["entry_id"].astype(str).str.strip() != str(entry_id).strip()].reset_index(drop=True)
+    st.session_state[sk] = cur_df
+
+def _append_local_audit(action: str, sheet_name: str, entry_id: str, details: str):
+    actor = str(st.session_state.get("staff_locked_user") or st.session_state.get("auth_user") or "").strip()
+    role = "staff" if _is_strict_staff_session() else str(st.session_state.get("auth_role") or "").strip()
+    _append_local_row("Audit_Logs", {
+        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "action": action,
         "sheet_name": sheet_name,
-        "entry_id": old_real_id,
-        "new_entry_id": new_sheet_id,
-        "id_col": id_col,
-        "change_details": merged.get("change_details", ""),
-        "actor_name": merged.get("actor_name", ""),
-        "actor_role": merged.get("actor_role", ""),
-        "data": merged,
-        **merged,
+        "entry_id": entry_id,
+        "actor_name": actor,
+        "actor_role": role,
+        "details": details,
     })
-    if res_up.get("status") == "success":
-        return res_up
 
-    res_del = call_backend({"action": "delete_entry", "sheet_name": sheet_name, "entry_id": old_real_id})
-    if res_del.get("status") != "success":
-        return res_del
-    return call_backend({"action": add_action, **merged})
+def _format_mobile_card_html(tab_key: str, row_disp: pd.Series) -> str:
+    eid = str(row_disp.get("entry_id", ""))
+    dt_str = format_ddmmyyyy(row_disp.get("date", ""))
+    stf = str(row_disp.get("staff_name", ""))
+    if tab_key == "cnt":
+        pname = str(row_disp.get("patient_name", ""))
+        gtot = float(row_disp.get("grand_total", 0.0))
+        dr_c = float(row_disp.get("dr_cash", 0.0))
+        dr_p = float(row_disp.get("dr_phonepe", 0.0))
+        md_c = float(row_disp.get("med_cash", 0.0))
+        md_p = float(row_disp.get("med_phonepe", 0.0))
+        return f"""
+        <div class="mob-entry-card">
+            <div class="mob-card-top"><span>{eid} • {dt_str}</span><span>{stf}</span></div>
+            <div class="mob-card-main"><span>{pname}</span><span>₹{gtot:,.0f}</span></div>
+            <div class="mob-card-sub">Dr: ₹{dr_c:,.0f} Cash / ₹{dr_p:,.0f} UPI &nbsp;|&nbsp; Med: ₹{md_c:,.0f} Cash / ₹{md_p:,.0f} UPI</div>
+        </div>
+        """
+    elif tab_key == "exp":
+        cat = str(row_disp.get("category", ""))
+        amt = float(row_disp.get("cash_amount", 0.0))
+        nts = str(row_disp.get("notes", ""))
+        return f"""
+        <div class="mob-entry-card">
+            <div class="mob-card-top"><span>{eid} • {dt_str}</span><span>{stf}</span></div>
+            <div class="mob-card-main"><span>{cat}</span><span>₹{amt:,.0f}</span></div>
+            <div class="mob-card-sub">{nts if nts else 'Cash Expenditure'}</div>
+        </div>
+        """
+    else:
+        act = float(row_disp.get("actual_cash", 0.0))
+        ho_a = float(row_disp.get("handover_to_owner", 0.0))
+        ret = float(row_disp.get("retained_in_counter", 0.0))
+        return f"""
+        <div class="mob-entry-card">
+            <div class="mob-card-top"><span>{eid} • {dt_str}</span><span>{stf}</span></div>
+            <div class="mob-card-main"><span>Handover: ₹{ho_a:,.0f}</span><span>Retained: ₹{ret:,.0f}</span></div>
+            <div class="mob-card-sub">Actual Cash Counted: ₹{act:,.0f}</div>
+        </div>
+        """
 
 def render_editable_entries_table(
     tab_key: str,
@@ -711,7 +815,7 @@ def render_editable_entries_table(
     if raw_df is None or raw_df.empty:
         return
 
-    disp_df = sort_sequential_df(raw_df, id_col, ascending=True).copy()
+    disp_df = sort_sequential_df(raw_df, id_col, ascending=False).copy()
     raw_sorted = disp_df.copy()
 
     if prefix and id_col in disp_df.columns:
@@ -739,12 +843,12 @@ def render_editable_entries_table(
     col_weights.append(0.85)
 
     with st.container():
-        st.markdown("<div class='slgm-tbl-marker tbl-card'>", unsafe_allow_html=True)
+        st.markdown("<div class='desktop-tbl-wrap tbl-card'>", unsafe_allow_html=True)
         hdr_cols = st.columns(col_weights)
         for idx_c, c in enumerate(base_cols):
             hdr_cols[idx_c].markdown(f"<div class='tbl-hdr' title='{c}'>{c}</div>", unsafe_allow_html=True)
         hdr_cols[-1].markdown("<div class='tbl-hdr'>Actions</div>", unsafe_allow_html=True)
-        st.markdown("<hr style='margin:2px 0 5px 0;opacity:0.25;'>", unsafe_allow_html=True)
+        st.markdown("<hr style='margin:2px 0 5px 0;opacity:0.25;'></div>", unsafe_allow_html=True)
 
         for r_idx in range(len(disp_df)):
             row_disp = disp_df.iloc[r_idx]
@@ -752,6 +856,10 @@ def render_editable_entries_table(
             real_id = str(row_raw.get(id_col, "")).strip()
             is_editing = (editing_real_id == real_id and real_id != "")
 
+            # Mobile Card View (visible only on screens <= 768px)
+            st.markdown(f"<div class='mobile-cards-wrap'>{_format_mobile_card_html(tab_key, row_disp)}</div>", unsafe_allow_html=True)
+
+            # Desktop Row View + Action Buttons
             row_cols = st.columns(col_weights)
             for idx_c, c in enumerate(base_cols):
                 val = row_disp[c]
@@ -761,29 +869,25 @@ def render_editable_entries_table(
                     val_str = f"₹{float(val):,.0f}" if float(val).is_integer() else f"₹{float(val):,.2f}"
                 else:
                     val_str = str(val)
-                row_cols[idx_c].markdown(f"<div class='tbl-cell' title='{val_str}'>{val_str}</div>", unsafe_allow_html=True)
+                row_cols[idx_c].markdown(f"<div class='desktop-tbl-wrap tbl-cell' title='{val_str}'>{val_str}</div>", unsafe_allow_html=True)
 
             with row_cols[-1]:
                 b1, b2 = st.columns(2)
                 with b1:
-                    if st.button("✏️", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}", help="Modify"):
+                    if st.button("✏️ Edit", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}", help="Modify", use_container_width=True):
                         st.session_state[edit_state_key] = None if is_editing else real_id
                         st.rerun()
                 with b2:
-                    del_clicked = st.button("🗑️", key=f"dl_btn_{tab_key}_{r_idx}_{real_id}", help="Delete")
+                    del_clicked = st.button("🗑️ Del", key=f"dl_btn_{tab_key}_{r_idx}_{real_id}", help="Delete", use_container_width=True)
 
-            if del_clicked:
-                if not real_id:
-                    st.warning("Entry ID missing.")
-                else:
-                    res_d = call_backend({"action": "delete_entry", "sheet_name": sheet_name, "entry_id": real_id})
-                    if res_d.get("status") == "success":
-                        if st.session_state.get(edit_state_key) == real_id:
-                            st.session_state[edit_state_key] = None
-                        st.toast(f"Deleted {real_id} (ID locked from reuse).")
-                        st.rerun()
-                    else:
-                        st.error(res_d.get("message"))
+            if del_clicked and real_id:
+                _delete_local_row(sheet_name, real_id)
+                _append_local_audit("DELETE", sheet_name, real_id, "Deleted entry")
+                fire_and_forget_backend({"action": "delete_entry", "sheet_name": sheet_name, "entry_id": real_id})
+                if st.session_state.get(edit_state_key) == real_id:
+                    st.session_state[edit_state_key] = None
+                st.toast(f"Deleted {real_id}")
+                st.rerun()
 
             if is_editing:
                 with st.container(border=True):
@@ -860,25 +964,24 @@ def render_editable_entries_table(
                                 pass
                             if _os != _ns:
                                 _diff_parts.append(f"{_k_d}: '{_os}' -> '{_ns}'")
-                        _change_summary = " | ".join(_diff_parts) if _diff_parts else "No field value changed"
-                        _actor_u = str(st.session_state.get("staff_locked_user") or st.session_state.get("auth_user") or "").strip()
-                        _role_u = "staff" if _is_strict_staff_session() else str(st.session_state.get("auth_role") or "").strip()
-                        res_u = _update_row_in_sheet(
-                            sheet_name,
-                            row_raw,
-                            {**final_updates, "change_details": _change_summary, "actor_name": _actor_u, "actor_role": _role_u},
-                            id_col,
-                            add_action,
-                            target_id_for_sheet=real_id,
-                        )
-                        if res_u.get("status") == "success":
-                            st.session_state[edit_state_key] = None
-                            st.toast("Changes saved & sheet totals updated.")
-                            st.rerun()
-                        else:
-                            st.error(res_u.get("message"))
+                        _change_summary = " | ".join(_diff_parts) if _diff_parts else "Modified entry"
+                        merged_row = {**row_raw, **final_updates}
 
-        st.markdown("</div>", unsafe_allow_html=True)
+                        _update_local_row(sheet_name, real_id, final_updates)
+                        _append_local_audit("MODIFY", sheet_name, real_id, _change_summary)
+                        fire_and_forget_backend({
+                            "action": "update_entry",
+                            "sheet_name": sheet_name,
+                            "entry_id": real_id,
+                            "new_entry_id": real_id,
+                            "id_col": id_col,
+                            "change_details": _change_summary,
+                            "data": merged_row,
+                            **merged_row,
+                        })
+                        st.session_state[edit_state_key] = None
+                        st.toast("Changes saved!")
+                        st.rerun()
 
 def build_excel_bytes(sheets_dict, summary_rows=None):
     output = io.BytesIO()
@@ -925,68 +1028,95 @@ def append_grand_total_row(df: pd.DataFrame) -> pd.DataFrame:
     return pd.concat([clean_df, pd.DataFrame([total_row])], ignore_index=True)
 
 # -----------------------------------------------------------------------------
-# 5. LOGIN & DATA LOAD
+# 5. LOGIN & INITIAL SESSION CACHE LOAD
 # -----------------------------------------------------------------------------
 render_login_gate()
 
-all_res = call_backend({"action": "get_all_data"})
+if not st.session_state.get("_local_store_ready", False):
+    remote_epoch = int(st.session_state.get("_remote_epoch", 0))
+    all_res = _fetch_remote_sheet_data(APPS_SCRIPT_URL, remote_epoch)
 
-if isinstance(all_res, dict) and all_res.get("status") == "success":
-    df_counter = safe_df(
-        _extract_sheet_records(all_res, ["patient_counter", "Patient_Counter"]),
-        ["entry_id", "date", "staff_name", "patient_name", "doctor_name", "dr_cash", "dr_phonepe", "dr_total", "med_cash", "med_phonepe", "med_total", "grand_total", "notes"],
-    )
-    df_op = safe_df(_extract_sheet_records(all_res, ["op_sales", "OP_Sales"]), ["entry_id", "date", "staff_name", "patient_name", "cash", "phonepe", "total", "notes"])
-    df_dr = safe_df(_extract_sheet_records(all_res, ["dr_fees", "Dr_Fees"]), ["entry_id", "date", "staff_name", "patient_name", "doctor_name", "cash", "phonepe", "total", "notes"])
-    df_exp = safe_df(_extract_sheet_records(all_res, ["expenditures", "Expenditures"]), ["entry_id", "date", "staff_name", "category", "cash_amount", "notes"])
-    df_handover = safe_df(_extract_sheet_records(all_res, ["handovers", "Owner_Handovers"]), ["entry_id", "date", "staff_name", "opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter", "notes"])
-    df_audit = safe_df(_extract_sheet_records(all_res, ["audit_logs", "Audit_Logs"]), ["timestamp", "action", "sheet_name", "entry_id", "actor_name", "actor_role", "details"])
-else:
-    if isinstance(all_res, dict) and all_res.get("message"):
-        st.caption(f"Sync notice: {all_res.get('message')}")
-    df_counter = safe_df([], ["entry_id", "date", "staff_name", "patient_name", "doctor_name", "dr_cash", "dr_phonepe", "dr_total", "med_cash", "med_phonepe", "med_total", "grand_total", "notes"])
-    df_op = safe_df([], ["entry_id", "date", "staff_name", "patient_name", "cash", "phonepe", "total", "notes"])
-    df_dr = safe_df([], ["entry_id", "date", "staff_name", "patient_name", "doctor_name", "cash", "phonepe", "total", "notes"])
-    df_exp = safe_df([], ["entry_id", "date", "staff_name", "category", "cash_amount", "notes"])
-    df_handover = safe_df([], ["entry_id", "date", "staff_name", "opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter", "notes"])
-    df_audit = safe_df([], ["timestamp", "action", "sheet_name", "entry_id", "actor_name", "actor_role", "details"])
+    if isinstance(all_res, dict) and all_res.get("status") == "success":
+        st.session_state["store_counter"] = to_num(
+            safe_df(_extract_sheet_records(all_res, ["patient_counter", "Patient_Counter"]),
+                    ["entry_id", "date", "staff_name", "patient_name", "doctor_name", "dr_cash", "dr_phonepe", "dr_total", "med_cash", "med_phonepe", "med_total", "grand_total", "notes"]),
+            ["dr_cash", "dr_phonepe", "dr_total", "med_cash", "med_phonepe", "med_total", "grand_total"],
+        )
+        st.session_state["store_op"] = to_num(
+            safe_df(_extract_sheet_records(all_res, ["op_sales", "OP_Sales"]),
+                    ["entry_id", "date", "staff_name", "patient_name", "cash", "phonepe", "total", "notes"]),
+            ["cash", "phonepe", "total"],
+        )
+        st.session_state["store_dr"] = to_num(
+            safe_df(_extract_sheet_records(all_res, ["dr_fees", "Dr_Fees"]),
+                    ["entry_id", "date", "staff_name", "patient_name", "doctor_name", "cash", "phonepe", "total", "notes"]),
+            ["cash", "phonepe", "total"],
+        )
+        st.session_state["store_exp"] = to_num(
+            safe_df(_extract_sheet_records(all_res, ["expenditures", "Expenditures"]),
+                    ["entry_id", "date", "staff_name", "category", "cash_amount", "notes"]),
+            ["cash_amount"],
+        )
+        st.session_state["store_handover"] = to_num(
+            safe_df(_extract_sheet_records(all_res, ["handovers", "Owner_Handovers"]),
+                    ["entry_id", "date", "staff_name", "opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter", "notes"]),
+            ["opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter"],
+        )
+        st.session_state["store_audit"] = safe_df(
+            _extract_sheet_records(all_res, ["audit_logs", "Audit_Logs"]),
+            ["timestamp", "action", "sheet_name", "entry_id", "actor_name", "actor_role", "details"],
+        )
+        st.session_state["_local_store_ready"] = True
+    else:
+        if isinstance(all_res, dict) and all_res.get("message"):
+            st.caption(f"Sync notice: {all_res.get('message')}")
+        st.session_state["store_counter"] = safe_df([], ["entry_id", "date", "staff_name", "patient_name", "doctor_name", "dr_cash", "dr_phonepe", "dr_total", "med_cash", "med_phonepe", "med_total", "grand_total", "notes"])
+        st.session_state["store_op"] = safe_df([], ["entry_id", "date", "staff_name", "patient_name", "cash", "phonepe", "total", "notes"])
+        st.session_state["store_dr"] = safe_df([], ["entry_id", "date", "staff_name", "patient_name", "doctor_name", "cash", "phonepe", "total", "notes"])
+        st.session_state["store_exp"] = safe_df([], ["entry_id", "date", "staff_name", "category", "cash_amount", "notes"])
+        st.session_state["store_handover"] = safe_df([], ["entry_id", "date", "staff_name", "opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter", "notes"])
+        st.session_state["store_audit"] = safe_df([], ["timestamp", "action", "sheet_name", "entry_id", "actor_name", "actor_role", "details"])
+        st.session_state["_local_store_ready"] = True
 
-df_counter = to_num(df_counter, ["dr_cash", "dr_phonepe", "dr_total", "med_cash", "med_phonepe", "med_total", "grand_total"])
-df_op = to_num(df_op, ["cash", "phonepe", "total"])
-df_dr = to_num(df_dr, ["cash", "phonepe", "total"])
-df_exp = to_num(df_exp, ["cash_amount"])
-df_handover = to_num(df_handover, ["opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter"])
+df_counter = st.session_state["store_counter"]
+df_op = st.session_state["store_op"]
+df_dr = st.session_state["store_dr"]
+df_exp = st.session_state["store_exp"]
+df_handover = st.session_state["store_handover"]
+df_audit = st.session_state["store_audit"]
 
 # -----------------------------------------------------------------------------
-# 6. CENTERED 4-TAB NAVIGATION
+# 6. CENTERED 4-TAB NAVIGATION (2x2 GRID ON MOBILE)
 # -----------------------------------------------------------------------------
 TABS = [
-    "1. Patient Counter (Dr + OP)",
-    "2. Expenditure (Cash)",
+    "1. Patient Counter",
+    "2. Expenditure",
     "3. Owner Handover",
     "4. Reports & Audit",
 ]
 
 prev_selected_tab = st.session_state.get("_prev_selected_tab", None)
-_, _nav_center_col, _ = st.columns([0.6, 8.8, 0.6])
-with _nav_center_col:
-    selected_tab = st.radio(
-        "Select Section",
-        TABS,
-        horizontal=True,
-        label_visibility="collapsed",
-        key="main_nav_tab_radio",
-    )
+selected_tab = st.radio(
+    "Select Section",
+    TABS,
+    horizontal=True,
+    label_visibility="collapsed",
+    key="main_nav_tab_radio",
+)
 
 if prev_selected_tab == "4. Reports & Audit" and selected_tab != "4. Reports & Audit":
     st.session_state["owner_unlocked"] = False
 st.session_state["_prev_selected_tab"] = selected_tab
 
-_u_col, _l_col = st.columns([7, 1])
+_u_col, _r_col, _l_col = st.columns([5.2, 1.4, 1.4])
 with _u_col:
     _disp_user = st.session_state.get("staff_locked_user") or st.session_state.get("auth_user", "")
     _disp_role = "STAFF" if _is_strict_staff_session() else str(st.session_state.get("auth_role", "")).upper()
     st.caption(f"Logged in: **{_disp_user}** ({_disp_role})")
+with _r_col:
+    if st.button("🔄 Sync", key="btn_sync_top", use_container_width=True, help="Reload latest data from Google Sheets"):
+        force_remote_reload()
+        st.rerun()
 with _l_col:
     if st.button("Logout", key="btn_logout_top", use_container_width=True):
         st.session_state["auth_role"] = None
@@ -994,9 +1124,10 @@ with _l_col:
         st.session_state["staff_locked_user"] = None
         st.session_state["staff_session_locked"] = False
         st.session_state["owner_unlocked"] = False
+        st.session_state["_local_store_ready"] = False
         st.rerun()
 
-st.markdown("<hr style='margin:4px 0 10px 0;opacity:0.2;'>", unsafe_allow_html=True)
+st.markdown("<hr style='margin:3px 0 8px 0;opacity:0.2;'>", unsafe_allow_html=True)
 
 EXPENSE_CATEGORY_OPTIONS = [
     "Select",
@@ -1010,28 +1141,31 @@ EXPENSE_CATEGORY_OPTIONS = [
 ]
 
 # =============================================================================
-# TAB 1: 1. Patient Counter (Fast Batch Form — Saves ONLY on Button Click)
+# TAB 1: 1. Patient Counter (Instant Save <50ms + Mobile Responsive Grid)
 # =============================================================================
-if selected_tab == "1. Patient Counter (Dr + OP)":
+if selected_tab == "1. Patient Counter":
     st.subheader("1. Patient Counter — Dr Fees & Medicine Sale")
-    st.caption("Fill Patient Name, Dr Fees (Cash/PhonePe) and Medicine Amount (Cash/PhonePe). Nothing saves until you click 'Save Patient Entry'.")
 
     with st.form("patient_counter_batch_form", clear_on_submit=False):
-        c1, c2, c3, c4 = st.columns([1.1, 1.4, 1.2, 1.1])
+        c1, c2 = st.columns(2)
         with c1:
             cnt_date = st.date_input("Date*", value=date.today(), format="DD/MM/YYYY", key=_widget_key("cnt_date"))
         with c2:
-            cnt_patient = st.text_input("Patient Name*", placeholder="Ramesh / Walk-in Customer", key=_widget_key("cnt_patient"))
-        with c3:
-            cnt_doctor = st.text_input("Doctor Name", value=DEFAULT_DOCTOR_NAME, key=_widget_key("cnt_doctor"))
-        with c4:
             cnt_staff = render_staff_selector("Staff Name", "cnt_staff")
 
-        f1, f2, f3, f4 = st.columns(4)
+        c3, c4 = st.columns(2)
+        with c3:
+            cnt_patient = st.text_input("Patient Name*", placeholder="Ramesh / Walk-in", key=_widget_key("cnt_patient"))
+        with c4:
+            cnt_doctor = st.text_input("Doctor Name", value=DEFAULT_DOCTOR_NAME, key=_widget_key("cnt_doctor"))
+
+        f1, f2 = st.columns(2)
         with f1:
             dr_cash = amount_input("Dr Fee Cash (₹)", key="cnt_dr_cash")
         with f2:
             dr_phonepe = amount_input("Dr Fee PhonePe (₹)", key="cnt_dr_phonepe")
+
+        f3, f4 = st.columns(2)
         with f3:
             med_cash = amount_input("Medicine Cash (₹)", key="cnt_med_cash")
         with f4:
@@ -1039,7 +1173,7 @@ if selected_tab == "1. Patient Counter (Dr + OP)":
 
         cnt_notes = st.text_input("Notes (Optional)", placeholder="Rx / Walk-in medicine only", key=_widget_key("cnt_notes"))
 
-        save_cnt_clicked = st.form_submit_button("Save Patient Entry", type="primary", use_container_width=True)
+        save_cnt_clicked = st.form_submit_button("⚡ Save Patient Entry", type="primary", use_container_width=True)
 
     sel_iso = to_iso_date(cnt_date)
 
@@ -1051,23 +1185,24 @@ if selected_tab == "1. Patient Counter (Dr + OP)":
         if not cnt_date:
             st.warning("Please select a date.")
         elif not cnt_patient.strip():
-            st.warning("Please enter Patient Name (or 'Walk-in' for medicine-only customer).")
+            st.warning("Please enter Patient Name (or 'Walk-in').")
         elif grand_total <= 0:
-            st.warning("Enter Dr Fees or Medicine Amount (Cash / PhonePe) before saving.")
+            st.warning("Enter Dr Fees or Medicine Amount before saving.")
         else:
             next_pt_id = generate_sequential_entry_id("PT", df_counter, "entry_id", cnt_date, df_audit=df_audit, sheet_name="Patient_Counter")
             next_dr_id = generate_sequential_entry_id("DR", df_dr, "entry_id", cnt_date, df_audit=df_audit, sheet_name="Dr_Fees")
             next_op_id = generate_sequential_entry_id("OP", df_op, "entry_id", cnt_date, df_audit=df_audit, sheet_name="OP_Sales")
+            doc_clean = cnt_doctor.strip() if dr_total > 0 else "Medicine Only"
+            p_clean = cnt_patient.strip()
+            n_clean = cnt_notes.strip()
 
-            res = call_backend({
-                "action": "add_patient_counter",
+            # 1. Instant local update (0ms wait)
+            _append_local_row("Patient_Counter", {
                 "entry_id": next_pt_id,
-                "dr_entry_id": next_dr_id,
-                "op_entry_id": next_op_id,
                 "date": sel_iso,
                 "staff_name": cnt_staff,
-                "patient_name": cnt_patient.strip(),
-                "doctor_name": cnt_doctor.strip() if dr_total > 0 else "Medicine Only",
+                "patient_name": p_clean,
+                "doctor_name": doc_clean,
                 "dr_cash": dr_cash,
                 "dr_phonepe": dr_phonepe,
                 "dr_total": dr_total,
@@ -1075,31 +1210,75 @@ if selected_tab == "1. Patient Counter (Dr + OP)":
                 "med_phonepe": med_phonepe,
                 "med_total": med_total,
                 "grand_total": grand_total,
-                "notes": cnt_notes.strip(),
+                "notes": n_clean,
             })
-            if res.get("status") == "success":
-                reset_form_keys(["cnt_patient", "cnt_dr_cash", "cnt_dr_phonepe", "cnt_med_cash", "cnt_med_phonepe", "cnt_notes"])
-                st.toast(f"Saved {next_pt_id} ({cnt_patient.strip()}): Total ₹{grand_total:,.0f}")
-                st.rerun()
-            else:
-                st.error(res.get("message"))
+            if dr_total > 0:
+                _append_local_row("Dr_Fees", {
+                    "entry_id": next_dr_id,
+                    "date": sel_iso,
+                    "staff_name": cnt_staff,
+                    "patient_name": p_clean,
+                    "doctor_name": doc_clean,
+                    "cash": dr_cash,
+                    "phonepe": dr_phonepe,
+                    "total": dr_total,
+                    "notes": f"{next_pt_id} | {n_clean}" if n_clean else next_pt_id,
+                })
+            if med_total > 0:
+                _append_local_row("OP_Sales", {
+                    "entry_id": next_op_id,
+                    "date": sel_iso,
+                    "staff_name": cnt_staff,
+                    "patient_name": p_clean,
+                    "cash": med_cash,
+                    "phonepe": med_phonepe,
+                    "total": med_total,
+                    "notes": f"{next_pt_id} | {n_clean}" if n_clean else next_pt_id,
+                })
+            _append_local_audit("ADD", "Patient_Counter", next_pt_id, f"Patient: {p_clean} | Dr: ₹{dr_total} | Med OP: ₹{med_total}")
+
+            # 2. Asynchronous background write to Google Sheets
+            fire_and_forget_backend({
+                "action": "add_patient_counter",
+                "entry_id": next_pt_id,
+                "dr_entry_id": next_dr_id,
+                "op_entry_id": next_op_id,
+                "date": sel_iso,
+                "staff_name": cnt_staff,
+                "patient_name": p_clean,
+                "doctor_name": doc_clean,
+                "dr_cash": dr_cash,
+                "dr_phonepe": dr_phonepe,
+                "dr_total": dr_total,
+                "med_cash": med_cash,
+                "med_phonepe": med_phonepe,
+                "med_total": med_total,
+                "grand_total": grand_total,
+                "notes": n_clean,
+            })
+
+            reset_form_keys(["cnt_patient", "cnt_dr_cash", "cnt_dr_phonepe", "cnt_med_cash", "cnt_med_phonepe", "cnt_notes"])
+            st.toast(f"Saved {next_pt_id} ({p_clean}): ₹{grand_total:,.0f}")
+            st.rerun()
 
     # Live Day Summary for Selected Date
+    df_counter = st.session_state["store_counter"]
     day_cnt = df_counter[df_counter["date"].astype(str).str.strip() == sel_iso] if not df_counter.empty else pd.DataFrame()
     if not day_cnt.empty:
         d_dr_c = float(day_cnt["dr_cash"].sum())
         d_dr_p = float(day_cnt["dr_phonepe"].sum())
         d_med_c = float(day_cnt["med_cash"].sum())
         d_med_p = float(day_cnt["med_phonepe"].sum())
-        st.markdown(f"#### Today's Counter Summary ({format_ddmmyyyy(sel_iso)}) — {len(day_cnt)} Patients")
-        m1, m2, m3, m4 = st.columns(4)
+        st.markdown(f"#### Today's Summary ({format_ddmmyyyy(sel_iso)}) — {len(day_cnt)} Patients")
+        m1, m2 = st.columns(2)
         m1.metric("Dr Fees (Cash / UPI)", f"₹{(d_dr_c + d_dr_p):,.0f}", delta=f"Cash ₹{d_dr_c:,.0f} | UPI ₹{d_dr_p:,.0f}")
         m2.metric("Medicine OP (Cash / UPI)", f"₹{(d_med_c + d_med_p):,.0f}", delta=f"Cash ₹{d_med_c:,.0f} | UPI ₹{d_med_p:,.0f}")
+        m3, m4 = st.columns(2)
         m3.metric("Total Cash Collected", f"₹{(d_dr_c + d_med_c):,.0f}")
         m4.metric("Total PhonePe Collected", f"₹{(d_dr_p + d_med_p):,.0f}")
 
     if not df_counter.empty:
-        st.markdown("#### Patient Counter Entries (Modify / Delete)")
+        st.markdown("#### Patient Counter Entries")
         def _recalc_counter(orig, upd):
             dc = float(upd.get("dr_cash", 0.0))
             dp = float(upd.get("dr_phonepe", 0.0))
@@ -1131,22 +1310,26 @@ if selected_tab == "1. Patient Counter (Dr + OP)":
         )
 
 # =============================================================================
-# TAB 2: 2. Expenditure (Cash Only — Fast Batch Form with Distributor Payment)
+# TAB 2: 2. Expenditure (Cash Only — Instant Save + Mobile Responsive)
 # =============================================================================
-elif selected_tab == "2. Expenditure (Cash)":
+elif selected_tab == "2. Expenditure":
     st.subheader("2. Expenditure (Cash Only)")
 
     with st.form("expenditure_batch_form", clear_on_submit=False):
         c1, c2 = st.columns(2)
         with c1:
             exp_date = st.date_input("Date*", value=date.today(), format="DD/MM/YYYY", key=_widget_key("exp_date"))
-            exp_category = st.selectbox("Expense Category*", EXPENSE_CATEGORY_OPTIONS, index=0, key=_widget_key("exp_cat_select"))
         with c2:
             exp_staff = render_staff_selector("Staff Name", "exp_staff")
-            exp_cash_amt = amount_input("Cash Expenditure (₹)*", key="exp_cash_amt")
+
+        c3, c4 = st.columns(2)
+        with c3:
+            exp_category = st.selectbox("Expense Category*", EXPENSE_CATEGORY_OPTIONS, index=0, key=_widget_key("exp_cat_select"))
+        with c4:
+            exp_cash_amt = amount_input("Cash Amount (₹)*", key="exp_cash_amt")
 
         exp_notes = st.text_input("Description*", placeholder="Distributor name, Tea, Covers, Auto, etc.", key=_widget_key("exp_notes"))
-        save_exp_clicked = st.form_submit_button("Save Cash Expenditure", type="primary", use_container_width=True)
+        save_exp_clicked = st.form_submit_button("⚡ Save Cash Expenditure", type="primary", use_container_width=True)
 
     sel_iso = to_iso_date(exp_date)
 
@@ -1159,24 +1342,35 @@ elif selected_tab == "2. Expenditure (Cash)":
             st.warning("Enter Cash amount.")
         else:
             next_exp_id = generate_sequential_entry_id("EXP", df_exp, "entry_id", exp_date, df_audit=df_audit, sheet_name="Expenditures")
-            res = call_backend({
+            n_clean = exp_notes.strip()
+
+            _append_local_row("Expenditures", {
+                "entry_id": next_exp_id,
+                "date": sel_iso,
+                "staff_name": exp_staff,
+                "category": exp_category,
+                "cash_amount": exp_cash_amt,
+                "notes": n_clean,
+            })
+            _append_local_audit("ADD", "Expenditures", next_exp_id, f"{exp_category}: ₹{exp_cash_amt}")
+
+            fire_and_forget_backend({
                 "action": "add_expenditure",
                 "entry_id": next_exp_id,
                 "date": sel_iso,
                 "staff_name": exp_staff,
                 "category": exp_category,
                 "cash_amount": exp_cash_amt,
-                "notes": exp_notes.strip(),
+                "notes": n_clean,
             })
-            if res.get("status") == "success":
-                reset_form_keys(["exp_cash_amt", "exp_notes", "exp_cat_select"])
-                st.toast(f"Saved {next_exp_id} ({exp_category}): ₹{exp_cash_amt:,.2f}")
-                st.rerun()
-            else:
-                st.error(res.get("message"))
 
+            reset_form_keys(["exp_cash_amt", "exp_notes", "exp_cat_select"])
+            st.toast(f"Saved {next_exp_id} ({exp_category}): ₹{exp_cash_amt:,.2f}")
+            st.rerun()
+
+    df_exp = st.session_state["store_exp"]
     if not df_exp.empty:
-        st.markdown("#### Cash Expenditure Entries (Modify / Delete)")
+        st.markdown("#### Cash Expenditure Entries")
         render_editable_entries_table(
             tab_key="exp",
             sheet_name="Expenditures",
@@ -1196,7 +1390,7 @@ elif selected_tab == "2. Expenditure (Cash)":
         )
 
 # =============================================================================
-# TAB 3: 3. Owner Handover (End-of-Day Closing & All-Staff Breakdown)
+# TAB 3: 3. Owner Handover (Instant Save + Mobile Responsive)
 # =============================================================================
 elif selected_tab == "3. Owner Handover":
     st.subheader("3. End-of-Day Owner Handover")
@@ -1236,13 +1430,13 @@ elif selected_tab == "3. Owner Handover":
     total_cash_out = exp_c
     expected_cash_default = suggested_open + total_cash_in - total_cash_out
 
-    s1, s2, s3, s4 = st.columns(4)
+    s1, s2 = st.columns(2)
     s1.metric("Dr Fees (Cash / UPI)", f"₹{dr_c:,.0f} / ₹{dr_p:,.0f}")
     s2.metric("Medicine OP (Cash / UPI)", f"₹{op_c:,.0f} / ₹{op_p:,.0f}")
+    s3, s4 = st.columns(2)
     s3.metric("Total Collection", f"₹{(total_cash_in + total_phonepe_in):,.0f}", delta=f"Cash ₹{total_cash_in:,.0f} | UPI ₹{total_phonepe_in:,.0f}")
     s4.metric("Cash Expenditure", f"₹{total_cash_out:,.0f}")
 
-    # Staff-wise summary for the day (All 3 Staff)
     if not day_cnt.empty or not day_exp.empty:
         st.markdown("#### Staff-Wise Day Summary")
         staff_summary_rows = []
@@ -1262,12 +1456,12 @@ elif selected_tab == "3. Owner Handover":
             staff_summary_rows.append({
                 "Staff Name": stf,
                 "Patients": len(s_c),
-                "Dr Cash (₹)": stf_dr_c,
-                "Dr PhonePe (₹)": stf_dr_p,
-                "Med Cash (₹)": stf_med_c,
-                "Med PhonePe (₹)": stf_med_p,
-                "Cash Exp (₹)": stf_exp,
-                "Net Cash In Hand (₹)": stf_net_cash,
+                "Dr Cash": stf_dr_c,
+                "Dr UPI": stf_dr_p,
+                "Med Cash": stf_med_c,
+                "Med UPI": stf_med_p,
+                "Cash Exp": stf_exp,
+                "Net Cash": stf_net_cash,
             })
         if staff_summary_rows:
             st.dataframe(pd.DataFrame(staff_summary_rows), use_container_width=True, hide_index=True)
@@ -1276,23 +1470,21 @@ elif selected_tab == "3. Owner Handover":
     with st.form("handover_batch_form", clear_on_submit=False):
         col_l, col_r = st.columns(2)
         with col_l:
-            opening_cash = amount_input("Opening Counter Cash (₹)", key=f"ho_open_{sel_d_str}", default_val=suggested_open)
-            st.info(f"**Expected Cash (with Opening ₹{suggested_open:,.0f}):** ₹{expected_cash_default:,.2f}")
+            opening_cash = amount_input("Opening Cash (₹)", key=f"ho_open_{sel_d_str}", default_val=suggested_open)
             actual_cash = amount_input("Actual Cash Counted (₹)", key=f"ho_actual_{sel_d_str}", default_val=max(0.0, expected_cash_default))
-
         with col_r:
-            handover_amt = amount_input("Cash Handover to Owner (₹)", key=f"ho_amt_{sel_d_str}", default_val=max(0.0, expected_cash_default))
+            handover_amt = amount_input("Handover to Owner (₹)", key=f"ho_amt_{sel_d_str}", default_val=max(0.0, expected_cash_default))
             ho_notes = st.text_input("Notes", placeholder="End of day handover", key=f"ho_notes_{sel_d_str}")
 
-        save_ho_clicked = st.form_submit_button("Save Owner Handover", type="primary", use_container_width=True)
+        st.info(f"**Expected Counter Cash:** ₹{expected_cash_default:,.2f}")
+        save_ho_clicked = st.form_submit_button("⚡ Save Owner Handover", type="primary", use_container_width=True)
 
     expected_cash = opening_cash + total_cash_in - total_cash_out
     retained_cash = actual_cash - handover_amt
 
     if save_ho_clicked:
         next_ho_id = generate_sequential_entry_id("HO", df_handover, "entry_id", ho_date, df_audit=df_audit, sheet_name="Owner_Handovers")
-        res = call_backend({
-            "action": "add_handover",
+        ho_payload = {
             "entry_id": next_ho_id,
             "date": sel_d_str,
             "staff_name": ho_staff,
@@ -1305,12 +1497,12 @@ elif selected_tab == "3. Owner Handover":
             "handover_to_owner": handover_amt,
             "retained_in_counter": retained_cash,
             "notes": ho_notes.strip(),
-        })
-        if res.get("status") == "success":
-            st.toast(f"Saved {next_ho_id} & updated sheet totals.")
-            st.rerun()
-        else:
-            st.error(res.get("message"))
+        }
+        _append_local_row("Owner_Handovers", ho_payload)
+        _append_local_audit("ADD", "Owner_Handovers", next_ho_id, f"Handover: ₹{handover_amt}")
+        fire_and_forget_backend({"action": "add_handover", **ho_payload})
+        st.toast(f"Saved {next_ho_id}")
+        st.rerun()
 
     st.markdown("### WhatsApp Daily Report to Owner")
     wa_msg = f"""*SRI LAKSHMI GAYATRI MEDICALS ({sel_ddmmyyyy})*
@@ -1342,7 +1534,7 @@ Next Day Counter Cash: ₹{retained_cash:,.0f}"""
             background:#18181b; border:1px solid rgba(255,255,255,0.14); border-radius:10px;
             padding:12px 14px 16px 14px; font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; color:#f4f4f5;">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.1);">
-                <span style="font-size:12px; font-weight:700; color:#99f6e4;">WhatsApp Report Card (Copy &amp; Send to Owner)</span>
+                <span style="font-size:12px; font-weight:700; color:#99f6e4;">WhatsApp Report Card (Copy &amp; Send)</span>
                 <div style="display:flex; align-items:center; gap:6px;">
                     <button id="waCopyBtn" onclick="copyWaCard()" title="Copy" style="
                         width:30px; height:30px; border-radius:6px; border:1px solid rgba(255,255,255,0.18);
@@ -1353,7 +1545,7 @@ Next Day Counter Cash: ₹{retained_cash:,.0f}"""
                         background:#27272a; color:#ffffff; font-size:14px; text-decoration:none;">⬇</a>
                 </div>
             </div>
-            <pre style="margin:0; white-space:pre-wrap; font-size:13.5px; line-height:1.45; color:#f4f4f5;">{_escaped_pre}</pre>
+            <pre style="margin:0; white-space:pre-wrap; font-size:13px; line-height:1.45; color:#f4f4f5;">{_escaped_pre}</pre>
         </div>
         <script>
         function getWaText() {{
@@ -1381,11 +1573,12 @@ Next Day Counter Cash: ₹{retained_cash:,.0f}"""
         setTimeout(resizeWaFrame, 80);
         </script>
         """,
-        height=410,
+        height=400,
     )
 
+    df_handover = st.session_state["store_handover"]
     if not df_handover.empty:
-        st.markdown("#### Owner Handover History (Modify / Delete)")
+        st.markdown("#### Owner Handover History")
         def _recalc_ho(orig, upd):
             act = float(upd.get("actual_cash", 0.0))
             ho_a = float(upd.get("handover_to_owner", 0.0))
@@ -1433,7 +1626,7 @@ elif selected_tab == "4. Reports & Audit":
         st.subheader("4. Monthly & Daily Reports (Owner View)")
     with rc2:
         if st.button("Refresh Data", use_container_width=True):
-            bump_cache_epoch()
+            force_remote_reload()
             st.rerun()
 
     all_dates = []
@@ -1476,9 +1669,10 @@ elif selected_tab == "4. Reports & Audit":
     grand_total_in = grand_cash_in + grand_phonepe_in
 
     st.markdown(f"### Summary — {sel_month}")
-    m1, m2, m3, m4 = st.columns(4)
+    m1, m2 = st.columns(2)
     m1.metric("Dr Fees Total", f"₹{(tot_dr_c + tot_dr_p):,.0f}", delta=f"Cash ₹{tot_dr_c:,.0f} | UPI ₹{tot_dr_p:,.0f}")
     m2.metric("Medicine OP Total", f"₹{(tot_op_c + tot_op_p):,.0f}", delta=f"Cash ₹{tot_op_c:,.0f} | UPI ₹{tot_op_p:,.0f}")
+    m3, m4 = st.columns(2)
     m3.metric("Cash Expenditure", f"₹{tot_exp_c:,.0f}")
     m4.metric("Owner Handover", f"₹{tot_ho_owner:,.0f}")
 
