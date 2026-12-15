@@ -1130,25 +1130,34 @@ def sort_sequential_df(df: pd.DataFrame, id_col: str = "entry_id", ascending: bo
     return out.sort_values(by="_seq_sort", ascending=ascending).drop(columns=["_seq_sort"]).reset_index(drop=True)
 
 def _build_mobile_html_table(disp_df: pd.DataFrame, base_cols: list, id_col: str) -> str:
-    th_html = "".join(f"<th>{c}</th>" for c in base_cols)
     body_rows = []
     for r_i in range(len(disp_df)):
         row_d = disp_df.iloc[r_i]
-        tds = []
-        for c in base_cols:
-            v = row_d[c]
-            if c == "date":
-                s_v = format_ddmmyyyy(v)
-            elif isinstance(v, (int, float)) and c != id_col:
-                s_v = f"₹{float(v):,.0f}" if float(v).is_integer() else f"₹{float(v):,.2f}"
-            else:
-                s_v = str(v)
-            tds.append(f"<td>{s_v}</td>")
-        body_rows.append("<tr>" + "".join(tds) + "</tr>")
+        eid = str(row_d.get(id_col, ""))
+        if "patient_name" in disp_df.columns:
+            main_lbl = str(row_d.get("patient_name", ""))
+            tot_val = float(row_d.get("grand_total", row_d.get("total", 0.0)) or 0.0)
+            dr_c = float(row_d.get("dr_cash", 0.0) or 0.0)
+            dr_p = float(row_d.get("dr_phonepe", 0.0) or 0.0)
+            md_c = float(row_d.get("med_cash", 0.0) or 0.0)
+            md_p = float(row_d.get("med_phonepe", 0.0) or 0.0)
+            sub_txt = f"Dr ₹{dr_c:,.0f}+₹{dr_p:,.0f} | Med ₹{md_c:,.0f}+₹{md_p:,.0f}"
+        elif "category" in disp_df.columns:
+            main_lbl = str(row_d.get("category", ""))
+            tot_val = float(row_d.get("cash_amount", 0.0) or 0.0)
+            sub_txt = str(row_d.get("notes", "") or row_d.get("staff_name", ""))
+        else:
+            main_lbl = str(row_d.get("staff_name", ""))
+            tot_val = float(row_d.get("handover_to_owner", row_d.get("actual_cash", 0.0)) or 0.0)
+            ret_v = float(row_d.get("retained_in_counter", 0.0) or 0.0)
+            sub_txt = f"Retained: ₹{ret_v:,.0f}"
+        tot_str = f"₹{tot_val:,.0f}" if float(tot_val).is_integer() else f"₹{tot_val:,.2f}"
+        body_rows.append(
+            f"<tr><td><b>{eid}</b></td><td>{main_lbl}</td><td>{sub_txt}</td><td style='text-align:right;font-weight:700;color:#5eead4;'>{tot_str}</td></tr>"
+        )
     return (
         "<div class='mobile-cards-wrap mob-table-scroll'>"
-        "<table class='mob-grid-table'>"
-        f"<thead><tr>{th_html}</tr></thead>"
+        "<table class='mob-grid-table' style='min-width:100%;'>"
         f"<tbody>{''.join(body_rows)}</tbody>"
         "</table></div>"
     )
