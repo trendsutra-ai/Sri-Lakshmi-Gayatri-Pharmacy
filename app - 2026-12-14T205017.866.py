@@ -1115,52 +1115,106 @@ def _build_unified_clean_table(disp_df: pd.DataFrame, tab_key: str, id_col: str)
     if tab_key.startswith("cnt"):
         headers = ["entry_id", "date", "staff_name", "patient_name", "dr_cash/phonepe", "med_cash/phonepe", "grand_total"]
         rows_html = []
+        s_dr_c = s_dr_p = s_med_c = s_med_p = s_gtot = 0.0
         for r_i in range(len(disp_df)):
             r = disp_df.iloc[r_i]
             eid = str(r.get(id_col, ""))
             dt = format_ddmmyyyy(r.get("date", ""))
             stf = str(r.get("staff_name", ""))
             pat = str(r.get("patient_name", ""))
-            dr_cp = f"{_fmt_inr(r.get('dr_cash', 0))} / {_fmt_inr(r.get('dr_phonepe', 0))}"
-            med_cp = f"{_fmt_inr(r.get('med_cash', 0))} / {_fmt_inr(r.get('med_phonepe', 0))}"
-            gtot = _fmt_inr(r.get("grand_total", 0))
+            drc = float(pd.to_numeric(r.get("dr_cash", 0), errors="coerce") or 0.0)
+            drp = float(pd.to_numeric(r.get("dr_phonepe", 0), errors="coerce") or 0.0)
+            medc = float(pd.to_numeric(r.get("med_cash", 0), errors="coerce") or 0.0)
+            medp = float(pd.to_numeric(r.get("med_phonepe", 0), errors="coerce") or 0.0)
+            gt = float(pd.to_numeric(r.get("grand_total", 0), errors="coerce") or (drc + drp + medc + medp))
+            s_dr_c += drc
+            s_dr_p += drp
+            s_med_c += medc
+            s_med_p += medp
+            s_gtot += gt
+            dr_cp = f"{_fmt_inr(drc)} / {_fmt_inr(drp)}"
+            med_cp = f"{_fmt_inr(medc)} / {_fmt_inr(medp)}"
+            gtot = _fmt_inr(gt)
             rows_html.append(
                 f"<tr><td><b>{eid}</b></td><td>{dt}</td><td>{stf}</td><td>{pat}</td>"
                 f"<td>{dr_cp}</td><td>{med_cp}</td><td style='font-weight:700;color:#5eead4;'>{gtot}</td></tr>"
             )
+        tfoot_html = (
+            "<tfoot><tr style='background:rgba(94,234,212,0.12);border-top:2px solid rgba(94,234,212,0.45);'>"
+            f"<td colspan='4' style='font-weight:800;color:#99f6e4;'>TOTAL ({len(disp_df)} Entries)</td>"
+            f"<td style='font-weight:800;color:#ffffff;'>{_fmt_inr(s_dr_c)} / {_fmt_inr(s_dr_p)}</td>"
+            f"<td style='font-weight:800;color:#ffffff;'>{_fmt_inr(s_med_c)} / {_fmt_inr(s_med_p)}</td>"
+            f"<td style='font-weight:800;color:#5eead4;'>{_fmt_inr(s_gtot)}</td>"
+            "</tr></tfoot>"
+        )
     elif tab_key.startswith("exp"):
         headers = ["entry_id", "date", "staff_name", "category", "cash_amount", "notes"]
         rows_html = []
+        s_amt = 0.0
         for r_i in range(len(disp_df)):
             r = disp_df.iloc[r_i]
             eid = str(r.get(id_col, ""))
             dt = format_ddmmyyyy(r.get("date", ""))
             stf = str(r.get("staff_name", ""))
             cat = str(r.get("category", ""))
-            amt = _fmt_inr(r.get("cash_amount", 0))
+            amt_num = float(pd.to_numeric(r.get("cash_amount", 0), errors="coerce") or 0.0)
+            s_amt += amt_num
+            amt = _fmt_inr(amt_num)
             nts = str(r.get("notes", ""))
             rows_html.append(
                 f"<tr><td><b>{eid}</b></td><td>{dt}</td><td>{stf}</td><td>{cat}</td>"
                 f"<td style='font-weight:700;color:#5eead4;'>{amt}</td><td>{nts}</td></tr>"
             )
+        tfoot_html = (
+            "<tfoot><tr style='background:rgba(94,234,212,0.12);border-top:2px solid rgba(94,234,212,0.45);'>"
+            f"<td colspan='4' style='font-weight:800;color:#99f6e4;'>TOTAL ({len(disp_df)} Entries)</td>"
+            f"<td style='font-weight:800;color:#5eead4;'>{_fmt_inr(s_amt)}</td>"
+            "<td></td></tr></tfoot>"
+        )
     else:
         headers = ["entry_id", "date", "staff_name", "opening_cash", "cash/upi_in", "cash_out", "actual_cash", "handover_to_owner", "retained"]
         rows_html = []
+        s_opn = s_cin = s_pin = s_cout = s_act = s_ho = s_ret = 0.0
         for r_i in range(len(disp_df)):
             r = disp_df.iloc[r_i]
             eid = str(r.get(id_col, ""))
             dt = format_ddmmyyyy(r.get("date", ""))
             stf = str(r.get("staff_name", ""))
-            opn = _fmt_inr(r.get("opening_cash", 0))
-            in_cu = f"{_fmt_inr(r.get('total_cash_in', 0))} / {_fmt_inr(r.get('total_phonepe_in', 0))}"
-            cout = _fmt_inr(r.get("total_cash_out", 0))
-            act = _fmt_inr(r.get("actual_cash", 0))
-            ho = _fmt_inr(r.get("handover_to_owner", 0))
-            ret = _fmt_inr(r.get("retained_in_counter", 0))
+            opn_n = float(pd.to_numeric(r.get("opening_cash", 0), errors="coerce") or 0.0)
+            cin_n = float(pd.to_numeric(r.get("total_cash_in", 0), errors="coerce") or 0.0)
+            pin_n = float(pd.to_numeric(r.get("total_phonepe_in", 0), errors="coerce") or 0.0)
+            cout_n = float(pd.to_numeric(r.get("total_cash_out", 0), errors="coerce") or 0.0)
+            act_n = float(pd.to_numeric(r.get("actual_cash", 0), errors="coerce") or 0.0)
+            ho_n = float(pd.to_numeric(r.get("handover_to_owner", 0), errors="coerce") or 0.0)
+            ret_n = float(pd.to_numeric(r.get("retained_in_counter", 0), errors="coerce") or 0.0)
+            s_opn += opn_n
+            s_cin += cin_n
+            s_pin += pin_n
+            s_cout += cout_n
+            s_act += act_n
+            s_ho += ho_n
+            s_ret += ret_n
+            opn = _fmt_inr(opn_n)
+            in_cu = f"{_fmt_inr(cin_n)} / {_fmt_inr(pin_n)}"
+            cout = _fmt_inr(cout_n)
+            act = _fmt_inr(act_n)
+            ho = _fmt_inr(ho_n)
+            ret = _fmt_inr(ret_n)
             rows_html.append(
                 f"<tr><td><b>{eid}</b></td><td>{dt}</td><td>{stf}</td><td>{opn}</td><td>{in_cu}</td>"
                 f"<td>{cout}</td><td>{act}</td><td style='font-weight:700;color:#5eead4;'>{ho}</td><td>{ret}</td></tr>"
             )
+        tfoot_html = (
+            "<tfoot><tr style='background:rgba(94,234,212,0.12);border-top:2px solid rgba(94,234,212,0.45);'>"
+            f"<td colspan='3' style='font-weight:800;color:#99f6e4;'>TOTAL ({len(disp_df)} Entries)</td>"
+            f"<td style='font-weight:800;color:#ffffff;'>{_fmt_inr(s_opn)}</td>"
+            f"<td style='font-weight:800;color:#ffffff;'>{_fmt_inr(s_cin)} / {_fmt_inr(s_pin)}</td>"
+            f"<td style='font-weight:800;color:#ffffff;'>{_fmt_inr(s_cout)}</td>"
+            f"<td style='font-weight:800;color:#ffffff;'>{_fmt_inr(s_act)}</td>"
+            f"<td style='font-weight:800;color:#5eead4;'>{_fmt_inr(s_ho)}</td>"
+            f"<td style='font-weight:800;color:#ffffff;'>{_fmt_inr(s_ret)}</td>"
+            "</tr></tfoot>"
+        )
 
     th_str = "".join(f"<th>{h}</th>" for h in headers)
     return (
@@ -1168,6 +1222,7 @@ def _build_unified_clean_table(disp_df: pd.DataFrame, tab_key: str, id_col: str)
         "<table class='slgm-clean-table'>"
         f"<thead><tr>{th_str}</tr></thead>"
         f"<tbody>{''.join(rows_html)}</tbody>"
+        f"{tfoot_html}"
         "</table></div>"
     )
 
