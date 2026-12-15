@@ -279,12 +279,13 @@ st.markdown("""
     }
 
     button[kind="secondary"] {
-        padding: 0.14rem 0.45rem !important;
-        font-size: 0.82rem !important;
-        min-height: 1.75rem !important;
-        height: 1.75rem !important;
-        line-height: 1.0 !important;
+        padding: 0.14rem 0.35rem !important;
+        font-size: 0.78rem !important;
+        min-height: 1.85rem !important;
+        height: 1.85rem !important;
+        line-height: 1.15 !important;
         border-radius: 6px !important;
+        overflow: visible !important;
     }
 
     [data-testid="stHorizontalBlock"] {
@@ -1180,6 +1181,7 @@ def render_editable_entries_table(
     editable_fields: list,
     recalc_fn=None,
     display_cols_override=None,
+    allow_edit_delete: bool = True,
 ):
     if raw_df is None or raw_df.empty:
         st.info("No entries for this date yet. New entries will start fresh here.")
@@ -1210,14 +1212,16 @@ def render_editable_entries_table(
             col_weights.append(1.35)
         else:
             col_weights.append(1.0)
-    col_weights.append(0.85)
+    if allow_edit_delete:
+        col_weights.append(1.05)
 
     with st.container():
         st.markdown("<div class='desktop-tbl-wrap tbl-card'>", unsafe_allow_html=True)
         hdr_cols = st.columns(col_weights)
         for idx_c, c in enumerate(base_cols):
             hdr_cols[idx_c].markdown(f"<div class='tbl-hdr' title='{c}'>{c}</div>", unsafe_allow_html=True)
-        hdr_cols[-1].markdown("<div class='tbl-hdr'>Actions</div>", unsafe_allow_html=True)
+        if allow_edit_delete:
+            hdr_cols[-1].markdown("<div class='tbl-hdr'>Actions</div>", unsafe_allow_html=True)
         st.markdown("<hr style='margin:2px 0 5px 0;opacity:0.25;'></div>", unsafe_allow_html=True)
 
         for r_idx in range(len(disp_df)):
@@ -1239,14 +1243,16 @@ def render_editable_entries_table(
                     val_str = str(val)
                 row_cols[idx_c].markdown(f"<div class='desktop-tbl-wrap tbl-cell' title='{val_str}'>{val_str}</div>", unsafe_allow_html=True)
 
-            with row_cols[-1]:
-                b1, b2 = st.columns(2)
-                with b1:
-                    if st.button("✏️ Edit", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}", help="Modify", use_container_width=True):
-                        st.session_state[edit_state_key] = None if is_editing else real_id
-                        st.rerun()
-                with b2:
-                    del_clicked = st.button("🗑️ Del", key=f"dl_btn_{tab_key}_{r_idx}_{real_id}", help="Delete", use_container_width=True)
+            del_clicked = False
+            if allow_edit_delete:
+                with row_cols[-1]:
+                    b1, b2 = st.columns(2)
+                    with b1:
+                        if st.button("✏️ Edit", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}", help="Modify", use_container_width=True):
+                            st.session_state[edit_state_key] = None if is_editing else real_id
+                            st.rerun()
+                    with b2:
+                        del_clicked = st.button("🗑️ Del", key=f"dl_btn_{tab_key}_{r_idx}_{real_id}", help="Delete", use_container_width=True)
 
             if del_clicked and real_id:
                 _delete_local_row(sheet_name, real_id)
@@ -1257,7 +1263,7 @@ def render_editable_entries_table(
                 st.toast(f"Deleted {real_id}")
                 st.rerun()
 
-            if is_editing:
+            if allow_edit_delete and is_editing:
                 with st.container(border=True):
                     st.markdown(f"**Modify Entry: `{row_disp[id_col]}`**")
                     ed_cols = st.columns(min(4, max(2, len(editable_fields))))
@@ -1392,6 +1398,7 @@ def render_datewise_history_panel(tab_key: str, full_df: pd.DataFrame, id_col: s
                 editable_fields=editable_fields,
                 recalc_fn=recalc_fn,
                 display_cols_override=display_cols_override,
+                allow_edit_delete=False,
             )
 
 def build_excel_bytes(sheets_dict, summary_rows=None):
