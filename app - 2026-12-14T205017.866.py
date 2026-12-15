@@ -6,7 +6,7 @@ import base64
 import io
 import os
 import threading
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from PIL import Image
 
 # -----------------------------------------------------------------------------
@@ -121,12 +121,19 @@ st.markdown("""
     }
 
     /* Centered Horizontal Navigation Bar Directly Below Banner */
+    .nav-center-outer {
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+        width: 100% !important;
+        margin: 0.25rem auto 0.55rem auto !important;
+    }
     div[data-testid="stRadio"] {
         display: flex !important;
         justify-content: center !important;
         align-items: center !important;
         width: 100% !important;
-        margin: 0.2rem auto 0.5rem auto !important;
+        margin: 0.25rem auto 0.55rem auto !important;
     }
     div[data-testid="stRadio"] > div {
         display: flex !important;
@@ -143,7 +150,8 @@ st.markdown("""
         flex-wrap: nowrap !important;
         justify-content: center !important;
         align-items: center !important;
-        margin: 0 auto !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
         width: fit-content !important;
         max-width: 100% !important;
         overflow-x: auto !important;
@@ -306,6 +314,13 @@ st.markdown("""
         font-weight: 700 !important;
         color: #5eead4;
         padding-bottom: 2px;
+    }
+    .section-hdr-title {
+        font-size: 1.12rem;
+        font-weight: 700;
+        margin: 0;
+        padding: 0;
+        line-height: 1.3;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -626,6 +641,10 @@ def safe_df(data_list, expected_cols):
     for col in expected_cols:
         if col not in df.columns:
             df[col] = 0.0 if any(k in col for k in ["amount", "cash", "phonepe", "paid", "balance", "closing", "total"]) else ""
+    # Filter out GRAND TOTAL / summary rows from Google Sheets so they don't pollute entry tables
+    id_col = "entry_id" if "entry_id" in df.columns else df.columns[0]
+    not_grand_mask = ~df[id_col].astype(str).str.strip().str.upper().str.startswith("GRAND TOTAL")
+    df = df[not_grand_mask].reset_index(drop=True)
     non_empty_mask = df.apply(lambda r: any(str(r[c]).strip() not in ("", "None", "nan") for c in df.columns), axis=1)
     return df[non_empty_mask].reset_index(drop=True)
 
@@ -704,7 +723,7 @@ def sort_sequential_df(df: pd.DataFrame, id_col: str = "entry_id", ascending: bo
     return out.sort_values(by="_seq_sort", ascending=ascending).drop(columns=["_seq_sort"]).reset_index(drop=True)
 
 # -----------------------------------------------------------------------------
-# IN-MEMORY DATA STORE HELPERS (INSTANT 0ms UI UPDATES + ASYNC SHEET SYNC)
+# IN-MEMORY DATA STORE + DAY-CLOSING GRAND TOTAL SHEET SYNC
 # -----------------------------------------------------------------------------
 STORE_KEYS = {
     "Patient_Counter": "store_counter",
@@ -713,6 +732,14 @@ STORE_KEYS = {
     "Expenditures": "store_exp",
     "Owner_Handovers": "store_handover",
     "Audit_Logs": "store_audit",
+}
+
+SHEET_SUM_COLS = {
+    "Patient_Counter": ["dr_cash", "dr_phonepe", "dr_total", "med_cash", "med_phonepe", "med_total", "grand_total"],
+    "Dr_Fees": ["cash", "phonepe", "total"],
+    "OP_Sales": ["cash", "phonepe", "total"],
+    "Expenditures": ["cash_amount"],
+    "Owner_Handovers": ["opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter"],
 }
 
 def _append_local_row(sheet_name: str, row_dict: dict):
@@ -759,6 +786,348 @@ def _append_local_audit(action: str, sheet_name: str, entry_id: str, details: st
         "actor_role": role,
         "details": details,
     })
+
+def _build_day_closing_grand_total_row(sheet_name: str, df_sheet: pd.DataFrame, target_date_str: str) -> dict:
+    """Computes GRAND TOTAL for target_date_str so Google Sheets updates/appends day closing grand total cleanly."""
+    if df_sheet is None or df_sheet.empty:
+        return {"entry_id": f"GRAND TOTAL ({target_date_str})", "date": target_date_str}
+    day_df = df_sheet[df_sheet["date"].astype(str).str.strip() == str(target_date_str).strip()]
+    if day_df.empty:
+        day_df = df_sheet
+    row = {col: "" for col in df_sheet.columns}
+    row["entry_id"] = f"GRAND TOTAL ({len(day_df)} Entries)"
+    row["date"] = str(target_date_str).strip()
+    for sc in SHEET_SUM_COLS.get(sheet_name, []):
+        if sc in day_df.columns:
+            row[sc] = round(float(pd.to_numeric(day_df[sc], errors="coerce").fillna(0.0).sum()), 2)
+    return row
+
+def _bg_post_worker(url: str, payload: dict):
+    """Sends write/edit/delete + day closing grand total sync to Google Sheets asynchronously."""
+    try:
+        _HTTP_SESSION.post(url, json=payload, timeout=20)
+        sheet_target = payload.get("sheet_name") or ("Patient_Counter" if payload.get("action") == "add_patient_counter" else "Expenditures" if payload.get("action") == "add_expenditure" else "Owner_Handovers" if payload.get("action") == "add_handover" else "")
+        d_str = str(payload.get("date") or (payload.get("data", {}) or {}).get("date") or date.today().strftime("%Y-%m-%d")).strip()
+        if sheet_target and payload.get("action") != "sync_day_grand_total":
+            _HTTP_SESSION.post(url, json={
+                "action": "sync_day_grand_total",
+                "sheet_name": sheet_target,
+                "date": d_str,
+                "grand_total_row": payload.get("grand_total_row", {}),
+            }, timeout=20)
+    except Exception:
+        pass
+
+def fire_and_forget_backend(payload: dict):
+    """Enriches payload with staff/actor info and dispatches to Google Sheets in background thread."""
+    if not APPS_SCRIPT_URL:
+        return
+    enriched = dict(payload or {})
+    locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
+    auth_user = (locked_staff or str(st.session_state.get("auth_user", "") or "").strip())
+    auth_role = str(st.session_state.get("auth_role", "") or "").strip()
+    if _is_strict_staff_session() and locked_staff:
+        enriched["staff_name"] = locked_staff
+        if isinstance(enriched.get("data"), dict):
+            enriched["data"]["staff_name"] = locked_staff
+    if auth_user:
+        enriched["logged_in_as"] = auth_user
+        if not enriched.get("actor_name"):
+            enriched["actor_name"] = auth_user
+    if auth_role:
+        enriched["logged_in_role"] = auth_role
+        if not enriched.get("actor_role"):
+            enriched["actor_role"] = auth_role
+    if enriched.get("action") == "delete_entry" and auth_user and not enriched.get("deleted_by"):
+        enriched["deleted_by"] = auth_user
+
+    sheet_target = enriched.get("sheet_name") or ("Patient_Counter" if enriched.get("action") == "add_patient_counter" else "Expenditures" if enriched.get("action") == "add_expenditure" else "Owner_Handovers" if enriched.get("action") == "add_handover" else "")
+    d_str = str(enriched.get("date") or (enriched.get("data", {}) or {}).get("date") or date.today().strftime("%Y-%m-%d")).strip()
+    sk = STORE_KEYS.get(sheet_target)
+    if sk and sk in st.session_state:
+        enriched["grand_total_row"] = _build_day_closing_grand_total_row(sheet_target, st.session_state[sk], d_str)
+
+    t = threading.Thread(target=_bg_post_worker, args=(APPS_SCRIPT_URL, enriched), daemon=True)
+    t.start()
+
+def force_remote_reload():
+    st.session_state["_remote_epoch"] = int(st.session_state.get("_remote_epoch", 0)) + 1
+    st.session_state["_local_store_ready"] = False
+    _fetch_remote_sheet_data.clear()
+
+def _get_effective_owner_pin() -> str:
+    override_pin = str(st.session_state.get("runtime_owner_pin", "") or "").strip()
+    return override_pin if override_pin else OWNER_PIN
+
+def _is_valid_staff_pin(staff_name: str, entered_pin: str) -> bool:
+    pin_clean = str(entered_pin or "").strip()
+    if not pin_clean:
+        return False
+    name_key = str(staff_name or "").strip().lower()
+    runtime_map = st.session_state.get("runtime_staff_pin_map", {})
+    if isinstance(runtime_map, dict) and name_key in runtime_map:
+        return pin_clean == str(runtime_map[name_key]).strip()
+    if name_key in STAFF_PIN_MAP:
+        return pin_clean == STAFF_PIN_MAP[name_key]
+    return pin_clean in STAFF_PINS
+
+def _is_strict_staff_session() -> bool:
+    locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
+    return bool(st.session_state.get("staff_session_locked", False) or locked_staff)
+
+def render_login_gate():
+    if st.session_state.get("auth_role") in ("staff", "owner"):
+        return True
+
+    _, mid_col, _ = st.columns([1.3, 1.4, 1.3])
+    with mid_col:
+        with st.container(border=True):
+            st.markdown("### Staff & Owner Login")
+            st.caption(f"Authorized Staff ({len(STAFF_NAMES)}) and Owner access only.")
+
+            role_choice = st.selectbox("Login As", ["Staff", "Owner"], key="login_role_select")
+            is_owner_role = role_choice == "Owner"
+            name_label = "Owner Name" if is_owner_role else "Staff Name"
+            placeholder_name = "-- Select Name --"
+            if is_owner_role:
+                name_options = [OWNER_NAME]
+            else:
+                name_options = [placeholder_name] + [n for n in STAFF_NAMES if n != placeholder_name]
+
+            with st.form("login_gate_form", clear_on_submit=False):
+                selected_person = st.selectbox(name_label, name_options, index=0, key="login_person_select")
+                entered_pin = st.text_input("Enter PIN", type="password", placeholder="••••", key="login_pin_input")
+                submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
+
+            if submitted:
+                if not is_owner_role and selected_person == placeholder_name:
+                    st.warning("Please select your name first.")
+                    st.stop()
+                pin_clean = str(entered_pin or "").strip()
+                active_owner_pin = _get_effective_owner_pin()
+                if is_owner_role:
+                    if pin_clean == active_owner_pin and active_owner_pin:
+                        st.session_state["auth_role"] = "owner"
+                        st.session_state["auth_user"] = selected_person
+                        st.session_state["staff_locked_user"] = None
+                        st.session_state["staff_session_locked"] = False
+                        st.session_state["owner_unlocked"] = True
+                        st.rerun()
+                    else:
+                        st.error("Invalid Owner PIN.")
+                else:
+                    if _is_valid_staff_pin(selected_person, pin_clean):
+                        st.session_state["auth_role"] = "staff"
+                        st.session_state["auth_user"] = selected_person
+                        st.session_state["staff_locked_user"] = selected_person
+                        st.session_state["staff_session_locked"] = True
+                        st.session_state["owner_unlocked"] = False
+                        st.rerun()
+                    else:
+                        st.error("Invalid Staff PIN.")
+
+            with st.expander("Forgot or Reset PIN", expanded=False):
+                st.caption("Reset using Owner PIN. Update Secrets for permanent save.")
+                reset_target_options = [f"Owner ({OWNER_NAME})"] + [n for n in STAFF_NAMES if n != placeholder_name]
+                r_target = st.selectbox("Select Account", reset_target_options, key="reset_pin_target")
+                r_col1, r_col2 = st.columns(2)
+                with r_col1:
+                    r_owner_pin = st.text_input("Owner PIN", type="password", placeholder="••••", key="reset_confirm_owner_pin")
+                with r_col2:
+                    r_new_pin = st.text_input("New PIN (4+ digits)", type="password", placeholder="••••", key="reset_new_pin_val")
+
+                if st.button("Reset PIN", key="btn_do_reset_pin", use_container_width=True):
+                    confirm_o = str(r_owner_pin or "").strip()
+                    new_p = str(r_new_pin or "").strip()
+                    if not confirm_o or confirm_o != _get_effective_owner_pin():
+                        st.error("Please enter a valid Owner PIN.")
+                    elif not new_p or len(new_p) < 4:
+                        st.warning("Enter at least 4 digits for the new PIN.")
+                    else:
+                        if r_target.startswith("Owner"):
+                            st.session_state["runtime_owner_pin"] = new_p
+                            st.success(f'Owner PIN updated for session. Save OWNER_PIN = "{new_p}" in Secrets.')
+                        else:
+                            s_key = r_target.strip().lower()
+                            rmap = dict(st.session_state.get("runtime_staff_pin_map", {}))
+                            rmap[s_key] = new_p
+                            st.session_state["runtime_staff_pin_map"] = rmap
+                            st.success(f'PIN updated for {r_target}. Add "{r_target}" = "{new_p}" under [STAFF_PINS] in Secrets.')
+
+    st.stop()
+
+def get_staff_dropdown_config():
+    locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
+    logged_user = (locked_staff or str(st.session_state.get("auth_user", "") or "").strip())
+    if _is_strict_staff_session() and logged_user:
+        return [logged_user], 0, True
+    is_owner = (st.session_state.get("auth_role") == "owner")
+    opts = list(STAFF_NAMES)
+    if is_owner and OWNER_NAME and OWNER_NAME not in opts:
+        opts = [OWNER_NAME] + opts
+    default_idx = opts.index(logged_user) if logged_user in opts else 0
+    return opts, default_idx, False
+
+def render_staff_selector(label: str, key: str):
+    opts, idx, is_locked = get_staff_dropdown_config()
+    if is_locked:
+        st.text_input(label, value=opts[0], disabled=True, key=f"{key}_locked")
+        return opts[0]
+    return st.selectbox(label, opts, index=idx, key=key)
+
+def _widget_key(base_key: str) -> str:
+    ver = int(st.session_state.get(f"_ver_{base_key}", 0))
+    return f"{base_key}_v{ver}"
+
+def reset_form_keys(keys_to_clear):
+    for k in keys_to_clear:
+        cur_ver = int(st.session_state.get(f"_ver_{k}", 0))
+        cur_wkey = f"{k}_v{cur_ver}"
+        for d_key in [cur_wkey, k]:
+            if d_key in st.session_state:
+                del st.session_state[d_key]
+        st.session_state[f"_ver_{k}"] = cur_ver + 1
+
+def amount_input(label: str, key: str, default_val: float = None) -> float:
+    wkey = _widget_key(key)
+    init_str = f"{default_val:.2f}" if (default_val is not None and default_val > 0) else ""
+    raw_val = st.text_input(
+        label,
+        value=init_str,
+        placeholder="0.00",
+        key=wkey,
+    )
+    cleaned = str(raw_val).replace(",", "").strip()
+    if not cleaned:
+        return 0.0
+    try:
+        return max(0.0, float(cleaned))
+    except ValueError:
+        return 0.0
+
+def format_ddmmyyyy(d_val) -> str:
+    if not d_val:
+        return ""
+    s = str(d_val).strip()
+    if len(s) >= 10 and s[4] == "-" and s[7] == "-":
+        parts = s[:10].split("-")
+        return f"{parts[2]}/{parts[1]}/{parts[0]}"
+    return s
+
+def to_iso_date(d_obj) -> str:
+    if isinstance(d_obj, date):
+        return d_obj.strftime("%Y-%m-%d")
+    return str(d_obj)
+
+def _extract_sheet_records(resp_dict: dict, candidate_keys: list):
+    if not isinstance(resp_dict, dict):
+        return []
+    for k in candidate_keys:
+        val = resp_dict.get(k)
+        if isinstance(val, list):
+            return val
+    lower_map = {str(k).lower(): v for k, v in resp_dict.items()}
+    for k in candidate_keys:
+        val = lower_map.get(str(k).lower())
+        if isinstance(val, list):
+            return val
+    nested = resp_dict.get("data")
+    if isinstance(nested, dict):
+        for k in candidate_keys:
+            val = nested.get(k)
+            if isinstance(val, list):
+                return val
+    return []
+
+def safe_df(data_list, expected_cols):
+    if not data_list:
+        return pd.DataFrame(columns=expected_cols)
+    df = pd.DataFrame(data_list)
+    if df.empty:
+        return pd.DataFrame(columns=expected_cols)
+    df.columns = [str(c).strip() for c in df.columns]
+    for col in expected_cols:
+        if col not in df.columns:
+            df[col] = 0.0 if any(k in col for k in ["amount", "cash", "phonepe", "paid", "balance", "closing", "total"]) else ""
+    id_col = "entry_id" if "entry_id" in df.columns else df.columns[0]
+    not_grand_mask = ~df[id_col].astype(str).str.strip().str.upper().str.startswith("GRAND TOTAL")
+    df = df[not_grand_mask].reset_index(drop=True)
+    non_empty_mask = df.apply(lambda r: any(str(r[c]).strip() not in ("", "None", "nan") for c in df.columns), axis=1)
+    return df[non_empty_mask].reset_index(drop=True)
+
+def to_num(df, cols):
+    for c in cols:
+        if c in df.columns:
+            df[c] = pd.to_numeric(df[c].astype(str).str.replace(",", "").str.strip(), errors="coerce").fillna(0.0)
+    return df
+
+def _extract_year_and_seq(raw_id: str, fallback_date_str: str = ""):
+    s = str(raw_id or "").strip().upper()
+    digits = "".join(ch for ch in s if ch.isdigit())
+    yr_str = fallback_date_str[:4] if (len(fallback_date_str) >= 4 and fallback_date_str[:4].isdigit()) else ""
+    if len(digits) >= 6 and digits[:4].isdigit() and 2000 <= int(digits[:4]) <= 2099 and len(digits) <= 10:
+        return (int(digits[:4]), int(digits[4:]), True)
+    if digits.isdigit():
+        return (int(yr_str) if yr_str else date.today().year, int(digits), False)
+    return (int(yr_str) if yr_str else date.today().year, 10**9, False)
+
+def format_short_id(raw_id: str, prefix: str = "", date_str: str = "", idx_one_based: int = 1) -> str:
+    s = str(raw_id or "").strip().upper()
+    if s:
+        return s
+    p = str(prefix).strip().upper()
+    yr_str = date_str[:4] if (len(str(date_str)) >= 4 and str(date_str)[:4].isdigit()) else str(date.today().year)
+    return f"{p}-{yr_str}{idx_one_based:02d}" if p else s
+
+def generate_sequential_entry_id(
+    prefix: str,
+    df: pd.DataFrame,
+    id_col: str = "entry_id",
+    target_date_obj=None,
+    df_audit: pd.DataFrame = None,
+    sheet_name: str = "",
+) -> str:
+    yr = target_date_obj.year if isinstance(target_date_obj, date) else date.today().year
+    p = str(prefix).strip().upper()
+    max_seq = 0
+
+    def _scan_series(series_obj):
+        nonlocal max_seq
+        if series_obj is None:
+            return
+        for raw_id in series_obj.dropna().astype(str):
+            s = raw_id.strip().upper()
+            yr_n, seq_n, is_yr_seq = _extract_year_and_seq(s)
+            if s.startswith(f"{p}-") and is_yr_seq and yr_n == yr:
+                max_seq = max(max_seq, seq_n)
+
+    if df is not None and not df.empty and id_col in df.columns:
+        _scan_series(df[id_col])
+
+    if df_audit is not None and not df_audit.empty and "entry_id" in df_audit.columns:
+        if sheet_name and "sheet_name" in df_audit.columns:
+            aud_sub = df_audit[df_audit["sheet_name"].astype(str).str.strip().str.lower() == sheet_name.strip().lower()]
+            _scan_series(aud_sub["entry_id"])
+        else:
+            _scan_series(df_audit["entry_id"])
+
+    sess_key = f"_max_issued_{p}_{yr}"
+    sess_max = int(st.session_state.get(sess_key, 0))
+    next_seq = max(max_seq, sess_max) + 1
+    st.session_state[sess_key] = next_seq
+    return f"{p}-{yr}{next_seq:02d}"
+
+def sort_sequential_df(df: pd.DataFrame, id_col: str = "entry_id", ascending: bool = True) -> pd.DataFrame:
+    if df is None or df.empty:
+        return df
+    out = df.copy()
+    def _sort_key(row):
+        eid = str(row.get(id_col, "")).strip().upper()
+        d_str = str(row.get("date", "")).strip()
+        yr_n, seq_n, is_yr_seq = _extract_year_and_seq(eid, d_str)
+        return (d_str, 0 if is_yr_seq else 1, yr_n, seq_n, eid)
+    out["_seq_sort"] = out.apply(_sort_key, axis=1)
+    return out.sort_values(by="_seq_sort", ascending=ascending).drop(columns=["_seq_sort"]).reset_index(drop=True)
 
 def _format_mobile_card_html(tab_key: str, row_disp: pd.Series) -> str:
     eid = str(row_disp.get("entry_id", ""))
@@ -813,6 +1182,7 @@ def render_editable_entries_table(
     display_cols_override=None,
 ):
     if raw_df is None or raw_df.empty:
+        st.info("No entries for this date yet. New entries will start fresh here.")
         return
 
     disp_df = sort_sequential_df(raw_df, id_col, ascending=False).copy()
@@ -856,10 +1226,8 @@ def render_editable_entries_table(
             real_id = str(row_raw.get(id_col, "")).strip()
             is_editing = (editing_real_id == real_id and real_id != "")
 
-            # Mobile Card View (visible only on screens <= 768px)
             st.markdown(f"<div class='mobile-cards-wrap'>{_format_mobile_card_html(tab_key, row_disp)}</div>", unsafe_allow_html=True)
 
-            # Desktop Row View + Action Buttons
             row_cols = st.columns(col_weights)
             for idx_c, c in enumerate(base_cols):
                 val = row_disp[c]
@@ -883,7 +1251,7 @@ def render_editable_entries_table(
             if del_clicked and real_id:
                 _delete_local_row(sheet_name, real_id)
                 _append_local_audit("DELETE", sheet_name, real_id, "Deleted entry")
-                fire_and_forget_backend({"action": "delete_entry", "sheet_name": sheet_name, "entry_id": real_id})
+                fire_and_forget_backend({"action": "delete_entry", "sheet_name": sheet_name, "entry_id": real_id, "date": str(row_raw.get("date", ""))})
                 if st.session_state.get(edit_state_key) == real_id:
                     st.session_state[edit_state_key] = None
                 st.toast(f"Deleted {real_id}")
@@ -975,6 +1343,7 @@ def render_editable_entries_table(
                             "entry_id": real_id,
                             "new_entry_id": real_id,
                             "id_col": id_col,
+                            "date": str(merged_row.get("date", "")),
                             "change_details": _change_summary,
                             "data": merged_row,
                             **merged_row,
@@ -982,6 +1351,48 @@ def render_editable_entries_table(
                         st.session_state[edit_state_key] = None
                         st.toast("Changes saved!")
                         st.rerun()
+
+def render_datewise_history_panel(tab_key: str, full_df: pd.DataFrame, id_col: str, prefix: str, add_action: str, editable_fields: list, recalc_fn=None, display_cols_override=None):
+    """Renders 1-month date-wise transaction history when toggled; selecting a date immediately shows that date's entries."""
+    with st.container(border=True):
+        st.markdown("#### 📅 1-Month Transaction History (Date-Wise)")
+        one_month_ago = date.today() - timedelta(days=30)
+        hist_date = st.date_input(
+            "Select Date (Last 30 Days)",
+            value=date.today() - timedelta(days=1),
+            min_value=one_month_ago,
+            max_value=date.today(),
+            format="DD/MM/YYYY",
+            key=f"hist_date_{tab_key}",
+        )
+        sel_hist_iso = to_iso_date(hist_date)
+        st.caption(f"Showing transactions for **{format_ddmmyyyy(sel_hist_iso)}** (saved up to 1 month / 30 days)")
+
+        if full_df is None or full_df.empty:
+            st.info("No historical records available.")
+            return
+
+        m_df = full_df[full_df["date"].astype(str).str.strip() >= to_iso_date(one_month_ago)]
+        d_df = m_df[m_df["date"].astype(str).str.strip() == sel_hist_iso].copy()
+
+        if d_df.empty:
+            st.info(f"No transactions found on {format_ddmmyyyy(sel_hist_iso)}.")
+        else:
+            render_editable_entries_table(
+                tab_key=f"{tab_key}_hist",
+                sheet_name={
+                    "cnt": "Patient_Counter",
+                    "exp": "Expenditures",
+                    "ho": "Owner_Handovers",
+                }.get(tab_key, "Patient_Counter"),
+                raw_df=d_df,
+                id_col=id_col,
+                prefix=prefix,
+                add_action=add_action,
+                editable_fields=editable_fields,
+                recalc_fn=recalc_fn,
+                display_cols_override=display_cols_override,
+            )
 
 def build_excel_bytes(sheets_dict, summary_rows=None):
     output = io.BytesIO()
@@ -1096,13 +1507,15 @@ TABS = [
 ]
 
 prev_selected_tab = st.session_state.get("_prev_selected_tab", None)
-selected_tab = st.radio(
-    "Select Section",
-    TABS,
-    horizontal=True,
-    label_visibility="collapsed",
-    key="main_nav_tab_radio",
-)
+_, _nav_mid, _ = st.columns([0.08, 0.84, 0.08])
+with _nav_mid:
+    selected_tab = st.radio(
+        "Select Section",
+        TABS,
+        horizontal=True,
+        label_visibility="collapsed",
+        key="main_nav_tab_radio",
+    )
 
 if prev_selected_tab == "4. Reports & Audit" and selected_tab != "4. Reports & Audit":
     st.session_state["owner_unlocked"] = False
@@ -1140,8 +1553,10 @@ EXPENSE_CATEGORY_OPTIONS = [
     "Advance & Other Expenses",
 ]
 
+TODAY_ISO = date.today().strftime("%Y-%m-%d")
+
 # =============================================================================
-# TAB 1: 1. Patient Counter (Instant Save <50ms + Mobile Responsive Grid)
+# TAB 1: 1. Patient Counter (Fresh Today Entries + Date-Wise 1-Month History)
 # =============================================================================
 if selected_tab == "1. Patient Counter":
     st.subheader("1. Patient Counter — Dr Fees & Medicine Sale")
@@ -1196,7 +1611,6 @@ if selected_tab == "1. Patient Counter":
             p_clean = cnt_patient.strip()
             n_clean = cnt_notes.strip()
 
-            # 1. Instant local update (0ms wait)
             _append_local_row("Patient_Counter", {
                 "entry_id": next_pt_id,
                 "date": sel_iso,
@@ -1237,7 +1651,6 @@ if selected_tab == "1. Patient Counter":
                 })
             _append_local_audit("ADD", "Patient_Counter", next_pt_id, f"Patient: {p_clean} | Dr: ₹{dr_total} | Med OP: ₹{med_total}")
 
-            # 2. Asynchronous background write to Google Sheets
             fire_and_forget_backend({
                 "action": "add_patient_counter",
                 "entry_id": next_pt_id,
@@ -1261,15 +1674,14 @@ if selected_tab == "1. Patient Counter":
             st.toast(f"Saved {next_pt_id} ({p_clean}): ₹{grand_total:,.0f}")
             st.rerun()
 
-    # Live Day Summary for Selected Date
     df_counter = st.session_state["store_counter"]
-    day_cnt = df_counter[df_counter["date"].astype(str).str.strip() == sel_iso] if not df_counter.empty else pd.DataFrame()
-    if not day_cnt.empty:
-        d_dr_c = float(day_cnt["dr_cash"].sum())
-        d_dr_p = float(day_cnt["dr_phonepe"].sum())
-        d_med_c = float(day_cnt["med_cash"].sum())
-        d_med_p = float(day_cnt["med_phonepe"].sum())
-        st.markdown(f"#### Today's Summary ({format_ddmmyyyy(sel_iso)}) — {len(day_cnt)} Patients")
+    today_cnt = df_counter[df_counter["date"].astype(str).str.strip() == TODAY_ISO] if not df_counter.empty else pd.DataFrame()
+    if not today_cnt.empty:
+        d_dr_c = float(today_cnt["dr_cash"].sum())
+        d_dr_p = float(today_cnt["dr_phonepe"].sum())
+        d_med_c = float(today_cnt["med_cash"].sum())
+        d_med_p = float(today_cnt["med_phonepe"].sum())
+        st.markdown(f"#### Today's Summary ({format_ddmmyyyy(TODAY_ISO)}) — {len(today_cnt)} Patients")
         m1, m2 = st.columns(2)
         m1.metric("Dr Fees (Cash / UPI)", f"₹{(d_dr_c + d_dr_p):,.0f}", delta=f"Cash ₹{d_dr_c:,.0f} | UPI ₹{d_dr_p:,.0f}")
         m2.metric("Medicine OP (Cash / UPI)", f"₹{(d_med_c + d_med_p):,.0f}", delta=f"Cash ₹{d_med_c:,.0f} | UPI ₹{d_med_p:,.0f}")
@@ -1277,40 +1689,63 @@ if selected_tab == "1. Patient Counter":
         m3.metric("Total Cash Collected", f"₹{(d_dr_c + d_med_c):,.0f}")
         m4.metric("Total PhonePe Collected", f"₹{(d_dr_p + d_med_p):,.0f}")
 
-    if not df_counter.empty:
-        st.markdown("#### Patient Counter Entries")
-        def _recalc_counter(orig, upd):
-            dc = float(upd.get("dr_cash", 0.0))
-            dp = float(upd.get("dr_phonepe", 0.0))
-            mc = float(upd.get("med_cash", 0.0))
-            mp = float(upd.get("med_phonepe", 0.0))
-            dt = dc + dp
-            mt = mc + mp
-            return {**upd, "dr_total": dt, "med_total": mt, "grand_total": dt + mt}
+    # Patient Counter Entries Header + Right-Aligned Transactions History Button on Same Line
+    hdr_left, hdr_right = st.columns([3.8, 1.5])
+    with hdr_left:
+        st.markdown(f"<div class='section-hdr-title'>Patient Counter Entries ({format_ddmmyyyy(TODAY_ISO)})</div>", unsafe_allow_html=True)
+    with hdr_right:
+        hist_open_cnt = bool(st.session_state.get("show_hist_cnt", False))
+        if st.button("📜 Transactions History", key="btn_tx_history_cnt", use_container_width=True):
+            st.session_state["show_hist_cnt"] = not hist_open_cnt
+            st.rerun()
 
-        render_editable_entries_table(
+    def _recalc_counter(orig, upd):
+        dc = float(upd.get("dr_cash", 0.0))
+        dp = float(upd.get("dr_phonepe", 0.0))
+        mc = float(upd.get("med_cash", 0.0))
+        mp = float(upd.get("med_phonepe", 0.0))
+        dt = dc + dp
+        mt = mc + mp
+        return {**upd, "dr_total": dt, "med_total": mt, "grand_total": dt + mt}
+
+    cnt_fields = [
+        {"name": "date", "label": "Date", "type": "date"},
+        {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
+        {"name": "patient_name", "label": "Patient Name", "type": "text"},
+        {"name": "dr_cash", "label": "Dr Cash (₹)", "type": "float"},
+        {"name": "dr_phonepe", "label": "Dr PhonePe (₹)", "type": "float"},
+        {"name": "med_cash", "label": "Med Cash (₹)", "type": "float"},
+        {"name": "med_phonepe", "label": "Med PhonePe (₹)", "type": "float"},
+        {"name": "notes", "label": "Notes", "type": "text"},
+    ]
+    cnt_disp_cols = ["entry_id", "date", "staff_name", "patient_name", "dr_cash", "dr_phonepe", "dr_total", "med_cash", "med_phonepe", "med_total", "grand_total"]
+
+    render_editable_entries_table(
+        tab_key="cnt",
+        sheet_name="Patient_Counter",
+        raw_df=today_cnt,
+        id_col="entry_id",
+        prefix="PT",
+        add_action="add_patient_counter",
+        display_cols_override=cnt_disp_cols,
+        editable_fields=cnt_fields,
+        recalc_fn=_recalc_counter,
+    )
+
+    if st.session_state.get("show_hist_cnt", False):
+        render_datewise_history_panel(
             tab_key="cnt",
-            sheet_name="Patient_Counter",
-            raw_df=df_counter,
+            full_df=df_counter,
             id_col="entry_id",
             prefix="PT",
             add_action="add_patient_counter",
-            display_cols_override=["entry_id", "date", "staff_name", "patient_name", "dr_cash", "dr_phonepe", "dr_total", "med_cash", "med_phonepe", "med_total", "grand_total"],
-            editable_fields=[
-                {"name": "date", "label": "Date", "type": "date"},
-                {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
-                {"name": "patient_name", "label": "Patient Name", "type": "text"},
-                {"name": "dr_cash", "label": "Dr Cash (₹)", "type": "float"},
-                {"name": "dr_phonepe", "label": "Dr PhonePe (₹)", "type": "float"},
-                {"name": "med_cash", "label": "Med Cash (₹)", "type": "float"},
-                {"name": "med_phonepe", "label": "Med PhonePe (₹)", "type": "float"},
-                {"name": "notes", "label": "Notes", "type": "text"},
-            ],
+            editable_fields=cnt_fields,
             recalc_fn=_recalc_counter,
+            display_cols_override=cnt_disp_cols,
         )
 
 # =============================================================================
-# TAB 2: 2. Expenditure (Cash Only — Instant Save + Mobile Responsive)
+# TAB 2: 2. Expenditure (Fresh Today Entries + Date-Wise 1-Month History)
 # =============================================================================
 elif selected_tab == "2. Expenditure":
     st.subheader("2. Expenditure (Cash Only)")
@@ -1369,28 +1804,51 @@ elif selected_tab == "2. Expenditure":
             st.rerun()
 
     df_exp = st.session_state["store_exp"]
-    if not df_exp.empty:
-        st.markdown("#### Cash Expenditure Entries")
-        render_editable_entries_table(
+    today_exp = df_exp[df_exp["date"].astype(str).str.strip() == TODAY_ISO] if not df_exp.empty else pd.DataFrame()
+
+    eh_left, eh_right = st.columns([3.8, 1.5])
+    with eh_left:
+        st.markdown(f"<div class='section-hdr-title'>Cash Expenditure Entries ({format_ddmmyyyy(TODAY_ISO)})</div>", unsafe_allow_html=True)
+    with eh_right:
+        if st.button("📜 Transactions History", key="btn_tx_history_exp", use_container_width=True):
+            st.session_state["show_hist_exp"] = not bool(st.session_state.get("show_hist_exp", False))
+            st.rerun()
+
+    exp_fields = [
+        {"name": "date", "label": "Date", "type": "date"},
+        {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
+        {"name": "category", "label": "Category", "type": "select", "options": [x for x in EXPENSE_CATEGORY_OPTIONS if x != "Select"]},
+        {"name": "cash_amount", "label": "Cash Amount (₹)", "type": "float"},
+        {"name": "notes", "label": "Notes", "type": "text"},
+    ]
+    exp_disp_cols = ["entry_id", "date", "staff_name", "category", "cash_amount", "notes"]
+
+    render_editable_entries_table(
+        tab_key="exp",
+        sheet_name="Expenditures",
+        raw_df=today_exp,
+        id_col="entry_id",
+        prefix="EXP",
+        add_action="add_expenditure",
+        display_cols_override=exp_disp_cols,
+        editable_fields=exp_fields,
+        recalc_fn=None,
+    )
+
+    if st.session_state.get("show_hist_exp", False):
+        render_datewise_history_panel(
             tab_key="exp",
-            sheet_name="Expenditures",
-            raw_df=df_exp,
+            full_df=df_exp,
             id_col="entry_id",
             prefix="EXP",
             add_action="add_expenditure",
-            display_cols_override=["entry_id", "date", "staff_name", "category", "cash_amount", "notes"],
-            editable_fields=[
-                {"name": "date", "label": "Date", "type": "date"},
-                {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
-                {"name": "category", "label": "Category", "type": "select", "options": [x for x in EXPENSE_CATEGORY_OPTIONS if x != "Select"]},
-                {"name": "cash_amount", "label": "Cash Amount (₹)", "type": "float"},
-                {"name": "notes", "label": "Notes", "type": "text"},
-            ],
+            editable_fields=exp_fields,
             recalc_fn=None,
+            display_cols_override=exp_disp_cols,
         )
 
 # =============================================================================
-# TAB 3: 3. Owner Handover (Instant Save + Mobile Responsive)
+# TAB 3: 3. Owner Handover (Instant Save + Date-Wise 1-Month History)
 # =============================================================================
 elif selected_tab == "3. Owner Handover":
     st.subheader("3. End-of-Day Owner Handover")
@@ -1577,29 +2035,52 @@ Next Day Counter Cash: ₹{retained_cash:,.0f}"""
     )
 
     df_handover = st.session_state["store_handover"]
-    if not df_handover.empty:
-        st.markdown("#### Owner Handover History")
-        def _recalc_ho(orig, upd):
-            act = float(upd.get("actual_cash", 0.0))
-            ho_a = float(upd.get("handover_to_owner", 0.0))
-            return {**upd, "retained_in_counter": act - ho_a}
+    today_ho = df_handover[df_handover["date"].astype(str).str.strip() == TODAY_ISO] if not df_handover.empty else pd.DataFrame()
 
-        render_editable_entries_table(
+    hh_left, hh_right = st.columns([3.8, 1.5])
+    with hh_left:
+        st.markdown(f"<div class='section-hdr-title'>Owner Handover Entries ({format_ddmmyyyy(TODAY_ISO)})</div>", unsafe_allow_html=True)
+    with hh_right:
+        if st.button("📜 Transactions History", key="btn_tx_history_ho", use_container_width=True):
+            st.session_state["show_hist_ho"] = not bool(st.session_state.get("show_hist_ho", False))
+            st.rerun()
+
+    def _recalc_ho(orig, upd):
+        act = float(upd.get("actual_cash", 0.0))
+        ho_a = float(upd.get("handover_to_owner", 0.0))
+        return {**upd, "retained_in_counter": act - ho_a}
+
+    ho_fields = [
+        {"name": "date", "label": "Date", "type": "date"},
+        {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
+        {"name": "actual_cash", "label": "Actual Cash (₹)", "type": "float"},
+        {"name": "handover_to_owner", "label": "Handover (₹)", "type": "float"},
+        {"name": "notes", "label": "Notes", "type": "text"},
+    ]
+    ho_disp_cols = ["entry_id", "date", "staff_name", "opening_cash", "total_cash_in", "total_cash_out", "actual_cash", "handover_to_owner", "retained_in_counter"]
+
+    render_editable_entries_table(
+        tab_key="ho",
+        sheet_name="Owner_Handovers",
+        raw_df=today_ho,
+        id_col="entry_id",
+        prefix="HO",
+        add_action="add_handover",
+        display_cols_override=ho_disp_cols,
+        editable_fields=ho_fields,
+        recalc_fn=_recalc_ho,
+    )
+
+    if st.session_state.get("show_hist_ho", False):
+        render_datewise_history_panel(
             tab_key="ho",
-            sheet_name="Owner_Handovers",
-            raw_df=df_handover,
+            full_df=df_handover,
             id_col="entry_id",
             prefix="HO",
             add_action="add_handover",
-            display_cols_override=["entry_id", "date", "staff_name", "opening_cash", "total_cash_in", "total_cash_out", "actual_cash", "handover_to_owner", "retained_in_counter"],
-            editable_fields=[
-                {"name": "date", "label": "Date", "type": "date"},
-                {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
-                {"name": "actual_cash", "label": "Actual Cash (₹)", "type": "float"},
-                {"name": "handover_to_owner", "label": "Handover (₹)", "type": "float"},
-                {"name": "notes", "label": "Notes", "type": "text"},
-            ],
+            editable_fields=ho_fields,
             recalc_fn=_recalc_ho,
+            display_cols_override=ho_disp_cols,
         )
 
 # =============================================================================
