@@ -7,6 +7,7 @@ import io
 import os
 import json
 import html
+import hashlib
 import threading
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -47,7 +48,7 @@ st.set_page_config(
 )
 
 # -----------------------------------------------------------------------------
-# 2. CSS (Preserves Original Compact Mobile-First UI + Station Styling)
+# 2. CSS (Single-Line Banner Title + Compact Mobile-First UI)
 # -----------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -64,29 +65,29 @@ st.markdown("""
     }
     header[data-testid="stHeader"] {
         background: transparent !important;
-        height: 1.4rem !important;
-        min-height: 1.4rem !important;
+        height: 1.2rem !important;
+        min-height: 1.2rem !important;
     }
     .block-container {
-        padding-top: 1.15rem !important;
-        padding-bottom: 1.6rem !important;
-        max-width: 1150px !important;
+        padding-top: 0.9rem !important;
+        padding-bottom: 1.5rem !important;
+        max-width: 1180px !important;
         margin-left: auto !important;
         margin-right: auto !important;
     }
 
-    /* Banner Styling */
+    /* Banner Styling — Single Line Heading */
     .top-banner {
         background: linear-gradient(135deg, #0f766e 0%, #115e59 55%, #134e4a 100%);
-        padding: 0.85rem 1.2rem;
+        padding: 0.78rem 1.1rem;
         border-radius: 14px;
         color: #ffffff;
-        margin-bottom: 0.65rem;
+        margin-bottom: 0.6rem;
         display: flex;
         flex-wrap: nowrap;
         align-items: center;
-        justify-content: center;
-        gap: 14px;
+        justify-content: space-between;
+        gap: 12px;
         box-shadow: 0 4px 14px rgba(15, 118, 110, 0.28);
         text-align: left;
     }
@@ -95,20 +96,26 @@ st.markdown("""
         flex-direction: column;
         align-items: flex-start;
         justify-content: center;
+        min-width: 0;
+        flex: 1 1 auto;
     }
     .banner-title {
         margin: 0;
         color: #ffffff;
-        font-size: clamp(1.22rem, 2.7vw, 2.25rem);
+        font-size: clamp(1.02rem, 2.05vw, 1.72rem);
         font-weight: 800;
-        line-height: 1.18;
+        line-height: 1.2;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
     }
     .banner-subtitle {
-        margin: 2px 0 0 0;
+        margin: 3px 0 0 0;
         color: #ccfbf1;
-        font-size: clamp(0.82rem, 1.3vw, 1.08rem);
+        font-size: clamp(0.76rem, 1.18vw, 0.98rem);
         font-weight: 600;
-        line-height: 1.22;
+        line-height: 1.25;
     }
     .station-pill {
         background: rgba(255, 255, 255, 0.16);
@@ -116,10 +123,10 @@ st.markdown("""
         padding: 5px 12px;
         border-radius: 20px;
         font-weight: 700;
-        font-size: 0.82rem;
+        font-size: 0.78rem;
         color: #ffffff;
         white-space: nowrap;
-        margin-left: auto;
+        flex-shrink: 0;
     }
 
     /* Readable font size */
@@ -149,7 +156,7 @@ st.markdown("""
         justify-content: center !important;
         align-items: center !important;
         width: 100% !important;
-        margin: 0.25rem auto 0.55rem auto !important;
+        margin: 0.2rem auto 0.5rem auto !important;
     }
     div[data-testid="stRadio"] > div {
         display: flex !important;
@@ -221,19 +228,19 @@ st.markdown("""
         border-bottom: none;
     }
 
-    /* Doctor Prescription Vertical Split */
+    /* Doctor Prescription Vertical Split — Compact Half Height */
     .rx-vertical-split {
         border-left: 2px solid #5eead4;
-        padding-left: 16px;
-        min-height: 295px;
+        padding-left: 14px;
+        min-height: 150px;
     }
     .vitals-strip {
         background: rgba(15, 118, 110, 0.10);
         border: 1px solid rgba(94, 234, 212, 0.30);
         border-left: 4px solid #14b8a6;
         border-radius: 10px;
-        padding: 10px 14px;
-        margin-bottom: 10px;
+        padding: 8px 12px;
+        margin-bottom: 8px;
     }
 
     /* Mobile-First Responsive Styling (<= 768px) */
@@ -241,22 +248,23 @@ st.markdown("""
         .block-container {
             padding-left: 0.6rem !important;
             padding-right: 0.6rem !important;
-            padding-top: 0.9rem !important;
+            padding-top: 0.8rem !important;
         }
         .top-banner {
-            padding: 0.7rem 0.8rem !important;
-            gap: 10px !important;
+            padding: 0.65rem 0.75rem !important;
+            gap: 8px !important;
             border-radius: 11px !important;
         }
         .top-banner img {
-            width: 50px !important;
-            height: 50px !important;
+            width: 44px !important;
+            height: 44px !important;
         }
         .banner-title {
-            font-size: 1.15rem !important;
+            font-size: 0.92rem !important;
+            white-space: normal !important;
         }
         .banner-subtitle {
-            font-size: 0.78rem !important;
+            font-size: 0.74rem !important;
         }
         div[data-testid="stRadio"] div[role="radiogroup"] {
             display: grid !important;
@@ -304,7 +312,7 @@ st.markdown("""
     .stButton>button, .stDownloadButton>button, [data-testid="stFormSubmitButton"]>button {
         border-radius: 8px;
         font-weight: 700;
-        padding: 0.48rem 0.85rem;
+        padding: 0.46rem 0.85rem;
         font-size: 0.94rem !important;
         white-space: nowrap !important;
     }
@@ -356,9 +364,9 @@ def get_logo_base64():
 logo_src = get_logo_base64()
 logo_html = (
     f'<img src="{logo_src}" alt="Logo" '
-    f'style="width:72px;height:72px;border-radius:50%;object-fit:contain;background:#ffffff;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,0.25);flex-shrink:0;" />'
+    f'style="width:62px;height:62px;border-radius:50%;object-fit:contain;background:#ffffff;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,0.25);flex-shrink:0;" />'
     if logo_src
-    else '<div style="width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;flex-shrink:0;">🏥</div>'
+    else '<div style="width:62px;height:62px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:bold;flex-shrink:0;">🏥</div>'
 )
 
 if STATION_MODE == "reception":
@@ -367,11 +375,11 @@ if STATION_MODE == "reception":
     _pill_txt = "RECEPTION DESK"
 elif STATION_MODE == "doctor":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "Doctor Consultation & Quick Prescription"
+    _banner_sub = "Doctor Consultation"
     _pill_txt = "DOCTOR DESK"
 else:
     _banner_title = "Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals"
-    _banner_sub = "Pharmacy Prescription Print • Dr Fees • OP Sale & Cash Expenditure"
+    _banner_sub = "Prescription Print • Dr Fees • OP Medicine Sale • Expenditure • Owner Handover"
     _pill_txt = "PHARMACY & COUNTER"
 
 st.markdown(f"""
@@ -386,7 +394,7 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # -----------------------------------------------------------------------------
-# 4. SECRETS, AUTH & SAFE NETWORK SYNC (v4.0.3)
+# 4. SECRETS, AUTH & FAST SHARED HTTP CONNECTION POOL (v4.0.4)
 # -----------------------------------------------------------------------------
 APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "").strip()
 _raw_staff_names = st.secrets.get("STAFF_NAMES", ["Eswara Rao", "Hemachandra", "Dinesh"])
@@ -396,6 +404,7 @@ _DEFAULT_STAFF_PIN_MAP = {
     "eswara rao": "2222",
     "hemachandra": "3333",
     "dinesh": "4444",
+    "reception": "5555",
     "staff 1": "2222",
     "staff 2": "3333",
     "staff 3": "4444",
@@ -407,7 +416,7 @@ if isinstance(_secret_pin_map, dict):
         if str(_k).strip() and str(_v).strip():
             STAFF_PIN_MAP[str(_k).strip().lower()] = str(_v).strip()
 
-_raw_staff_pin = st.secrets.get("STAFF_PIN", ["2222", "3333", "4444"])
+_raw_staff_pin = st.secrets.get("STAFF_PIN", ["2222", "3333", "4444", "5555"])
 if isinstance(_raw_staff_pin, (list, tuple)):
     STAFF_PINS = [str(p).strip() for p in _raw_staff_pin if str(p).strip()]
 else:
@@ -416,6 +425,14 @@ else:
 OWNER_PIN = str(st.secrets.get("OWNER_PIN", "1111")).strip()
 OWNER_NAME = str(st.secrets.get("OWNER_NAME", "Dr K.V.Ram Kumar")).strip()
 DEFAULT_DOCTOR_NAME = str(st.secrets.get("DEFAULT_DOCTOR_NAME", "Dr K.V.Ram Kumar")).strip()
+
+@st.cache_resource(show_spinner=False)
+def _get_http_session():
+    sess = requests.Session()
+    adapter = requests.adapters.HTTPAdapter(pool_connections=10, pool_maxsize=20, max_retries=1)
+    sess.mount("https://", adapter)
+    sess.mount("http://", adapter)
+    return sess
 
 def _parse_api_response(resp: requests.Response) -> dict:
     raw_text = (resp.text or "").strip()
@@ -433,39 +450,188 @@ def _parse_api_response(resp: requests.Response) -> dict:
             "message": f"Non-JSON response (HTTP {resp.status_code}): {snippet}",
         }
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=120, show_spinner=False)
 def _fetch_remote_sheet_data(url: str, force_epoch: int):
     if not url:
         return {"status": "error", "message": "APPS_SCRIPT_URL not set in Streamlit Secrets."}
     try:
-        resp = requests.post(url, json={"action": "get_all_data"}, timeout=10, allow_redirects=True)
+        sess = _get_http_session()
+        resp = sess.post(url, json={"action": "get_all_data"}, timeout=10, allow_redirects=True)
         return _parse_api_response(resp)
     except Exception as e:
         return {"status": "error", "message": f"Connection error: {str(e)}"}
 
 def _sync_post_backend(payload: dict) -> dict:
-    """Synchronous call for Reception -> Doctor -> Pharmacy queue transitions where instant confirmation is needed."""
     if not APPS_SCRIPT_URL:
         return {"status": "error", "message": "APPS_SCRIPT_URL not set."}
     try:
-        resp = requests.post(APPS_SCRIPT_URL, json=payload, timeout=12, allow_redirects=True)
+        sess = _get_http_session()
+        resp = sess.post(APPS_SCRIPT_URL, json=payload, timeout=12, allow_redirects=True)
         return _parse_api_response(resp)
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
 # -----------------------------------------------------------------------------
-# 5. PRINTABLE PRESCRIPTION SLIP (Letterhead Ready — NO Header Banner & NO Dr Fee)
+# 5. AUTHENTICATION HELPERS & STATION LOGIN GATE (Reception, Doctor & Pharmacy)
+# -----------------------------------------------------------------------------
+def _get_effective_owner_pin() -> str:
+    override_pin = str(st.session_state.get("runtime_owner_pin", "") or "").strip()
+    return override_pin if override_pin else OWNER_PIN
+
+def _is_valid_staff_pin(staff_name: str, entered_pin: str) -> bool:
+    pin_clean = str(entered_pin or "").strip()
+    if not pin_clean:
+        return False
+    name_key = str(staff_name or "").strip().lower()
+    runtime_map = st.session_state.get("runtime_staff_pin_map", {})
+    if isinstance(runtime_map, dict) and name_key in runtime_map:
+        return pin_clean == str(runtime_map[name_key]).strip()
+    if name_key in STAFF_PIN_MAP:
+        return pin_clean == STAFF_PIN_MAP[name_key]
+    return pin_clean in STAFF_PINS
+
+def _is_strict_staff_session() -> bool:
+    locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
+    return bool(st.session_state.get("staff_session_locked", False) or locked_staff)
+
+def render_login_gate(station_label: str = "Pharmacy & Counter", allow_doctor_mode: bool = False):
+    if st.session_state.get("auth_role") in ("staff", "owner"):
+        return True
+
+    _, mid_col, _ = st.columns([1.25, 1.5, 1.25])
+    with mid_col:
+        with st.container(border=True):
+            st.markdown(f"### {station_label} — Login")
+            st.caption("Authorized Staff & Doctor/Owner access only.")
+
+            if allow_doctor_mode:
+                role_opts = ["Doctor / Owner", "Staff"]
+            else:
+                role_opts = ["Staff", "Owner"]
+            role_choice = st.selectbox("Login As", role_opts, key=f"login_role_{STATION_MODE}")
+            is_owner_role = role_choice in ("Owner", "Doctor / Owner")
+            name_label = "Doctor / Owner Name" if is_owner_role else "Staff Name"
+            placeholder_name = "-- Select Name --"
+            if is_owner_role:
+                name_options = [OWNER_NAME]
+            else:
+                base_names = list(STAFF_NAMES)
+                if STATION_MODE == "reception" and "Reception" not in base_names:
+                    base_names = ["Reception"] + base_names
+                name_options = [placeholder_name] + [n for n in base_names if n != placeholder_name]
+
+            with st.form(f"login_gate_form_{STATION_MODE}", clear_on_submit=False):
+                selected_person = st.selectbox(name_label, name_options, index=0, key=f"login_person_{STATION_MODE}")
+                entered_pin = st.text_input("Enter PIN", type="password", placeholder="••••", key=f"login_pin_{STATION_MODE}")
+                submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
+
+            if submitted:
+                if not is_owner_role and selected_person == placeholder_name:
+                    st.warning("Please select your name first.")
+                    st.stop()
+                pin_clean = str(entered_pin or "").strip()
+                active_owner_pin = _get_effective_owner_pin()
+                if is_owner_role:
+                    if pin_clean == active_owner_pin and active_owner_pin:
+                        st.session_state["auth_role"] = "owner"
+                        st.session_state["auth_user"] = selected_person
+                        st.session_state["staff_locked_user"] = None
+                        st.session_state["staff_session_locked"] = False
+                        st.session_state["owner_unlocked"] = True
+                        st.rerun()
+                    else:
+                        st.error("Invalid Doctor / Owner PIN.")
+                else:
+                    if _is_valid_staff_pin(selected_person, pin_clean):
+                        st.session_state["auth_role"] = "staff"
+                        st.session_state["auth_user"] = selected_person
+                        st.session_state["staff_locked_user"] = selected_person
+                        st.session_state["staff_session_locked"] = True
+                        st.session_state["owner_unlocked"] = False
+                        st.rerun()
+                    else:
+                        st.error("Invalid Staff PIN.")
+
+            with st.expander("Forgot or Reset PIN", expanded=False):
+                st.caption("Reset using Owner PIN. Update Secrets for permanent save.")
+                reset_target_options = [f"Owner ({OWNER_NAME})"] + [n for n in STAFF_NAMES if n != placeholder_name]
+                r_target = st.selectbox("Select Account", reset_target_options, key=f"reset_pin_target_{STATION_MODE}")
+                r_col1, r_col2 = st.columns(2)
+                with r_col1:
+                    r_owner_pin = st.text_input("Owner PIN", type="password", placeholder="••••", key=f"reset_confirm_owner_pin_{STATION_MODE}")
+                with r_col2:
+                    r_new_pin = st.text_input("New PIN (4+ digits)", type="password", placeholder="••••", key=f"reset_new_pin_val_{STATION_MODE}")
+
+                if st.button("Reset PIN", key=f"btn_do_reset_pin_{STATION_MODE}", use_container_width=True):
+                    confirm_o = str(r_owner_pin or "").strip()
+                    new_p = str(r_new_pin or "").strip()
+                    if not confirm_o or confirm_o != _get_effective_owner_pin():
+                        st.error("Please enter a valid Owner PIN.")
+                    elif not new_p or len(new_p) < 4:
+                        st.warning("Enter at least 4 digits for the new PIN.")
+                    else:
+                        if r_target.startswith("Owner"):
+                            st.session_state["runtime_owner_pin"] = new_p
+                            st.success(f'Owner PIN updated for session. Save OWNER_PIN = "{new_p}" in Secrets.')
+                        else:
+                            s_key = r_target.strip().lower()
+                            rmap = dict(st.session_state.get("runtime_staff_pin_map", {}))
+                            rmap[s_key] = new_p
+                            st.session_state["runtime_staff_pin_map"] = rmap
+                            st.success(f'PIN updated for {r_target}. Add "{r_target}" = "{new_p}" under [STAFF_PINS] in Secrets.')
+
+    st.stop()
+
+# -----------------------------------------------------------------------------
+# 6. DATE-BASED TOKEN HELPER (Resets to Token #1 Automatically on Every New Date)
+# -----------------------------------------------------------------------------
+def _next_token_for_date(rx_list: list, target_date_str: str) -> int:
+    max_tok = 0
+    t_str = str(target_date_str or "").strip()
+    for r in (rx_list or []):
+        if str(r.get("date", "")).strip() == t_str:
+            try:
+                tok_val = int(float(str(r.get("token_no", 0) or 0).strip()))
+                if tok_val > max_tok:
+                    max_tok = tok_val
+            except Exception:
+                pass
+    local_key = f"_local_max_tok_{t_str}"
+    local_max = int(st.session_state.get(local_key, 0))
+    nxt = max(max_tok, local_max) + 1
+    st.session_state[local_key] = nxt
+    return nxt
+
+def _parse_medicines_list(raw_meds) -> list:
+    if isinstance(raw_meds, list):
+        return raw_meds
+    try:
+        parsed = json.loads(str(raw_meds or "[]"))
+        return parsed if isinstance(parsed, list) else []
+    except Exception:
+        return []
+
+def _format_rx_summary_text(raw_meds) -> str:
+    meds = _parse_medicines_list(raw_meds)
+    if not meds:
+        return "—"
+    parts = []
+    for m in meds:
+        nm = str(m.get("name", "") or "").strip()
+        ds = str(m.get("dosage", "") or "").strip()
+        dy = str(m.get("days", "") or "").strip()
+        if nm:
+            item = nm
+            if ds:
+                item += f" ({ds}" + (f", {dy}" if dy else "") + ")"
+            parts.append(item)
+    return ", ".join(parts) if parts else "—"
+
+# -----------------------------------------------------------------------------
+# 7. PRINTABLE PRESCRIPTION SLIP (Letterhead Ready — NO RX ID & NO Dr Fee)
 # -----------------------------------------------------------------------------
 def render_letterhead_prescription_print(rx: dict):
-    meds = []
-    raw_meds = rx.get("medicines_json", "[]")
-    if isinstance(raw_meds, list):
-        meds = raw_meds
-    else:
-        try:
-            meds = json.loads(str(raw_meds or "[]"))
-        except Exception:
-            meds = []
+    meds = _parse_medicines_list(rx.get("medicines_json", "[]"))
 
     med_rows_html = ""
     if meds:
@@ -476,11 +642,11 @@ def render_letterhead_prescription_print(rx: dict):
             m_food = html.escape(str(m.get("food", "")))
             med_rows_html += f"""
             <tr>
-                <td style="padding:7px 4px; border-bottom:1px dashed #94a3b8;">{idx}.</td>
-                <td style="padding:7px 4px; border-bottom:1px dashed #94a3b8; font-weight:700;">{m_name}</td>
-                <td style="padding:7px 4px; border-bottom:1px dashed #94a3b8;">{m_dose}</td>
-                <td style="padding:7px 4px; border-bottom:1px dashed #94a3b8;">{m_days}</td>
-                <td style="padding:7px 4px; border-bottom:1px dashed #94a3b8;">{m_food}</td>
+                <td style="padding:6px 4px; border-bottom:1px dashed #94a3b8;">{idx}.</td>
+                <td style="padding:6px 4px; border-bottom:1px dashed #94a3b8; font-weight:700;">{m_name}</td>
+                <td style="padding:6px 4px; border-bottom:1px dashed #94a3b8;">{m_dose}</td>
+                <td style="padding:6px 4px; border-bottom:1px dashed #94a3b8;">{m_days}</td>
+                <td style="padding:6px 4px; border-bottom:1px dashed #94a3b8;">{m_food}</td>
             </tr>
             """
     else:
@@ -492,7 +658,6 @@ def render_letterhead_prescription_print(rx: dict):
     p_gender = html.escape(str(rx.get("gender", "")))
     p_date = html.escape(str(rx.get("date", "")))
     p_token = html.escape(str(rx.get("token_no", "")))
-    p_rxid = html.escape(str(rx.get("entry_id", "")))
     bp = html.escape(str(rx.get("bp", "") or "-"))
     temp = html.escape(str(rx.get("temp", "") or "-"))
     pulse = html.escape(str(rx.get("pulse_spo2", "") or "-"))
@@ -513,20 +678,20 @@ def render_letterhead_prescription_print(rx: dict):
         }}
         .vitals {{
             background: #f8fafc; padding: 7px 10px; border-radius: 6px;
-            font-size: 13px; margin-bottom: 12px; border: 1px solid #94a3b8;
+            font-size: 13px; margin-bottom: 10px; border: 1px solid #94a3b8;
         }}
         .split {{
-            display: flex; min-height: 360px; border-top: 1.5px solid #0f172a;
-            border-bottom: 1.5px solid #0f172a; padding-top: 10px; padding-bottom: 10px;
+            display: flex; min-height: 220px; border-top: 1.5px solid #0f172a;
+            border-bottom: 1.5px solid #0f172a; padding-top: 8px; padding-bottom: 8px;
         }}
-        .left-rx {{ width: 65%; padding-right: 14px; }}
-        .right-adv {{ width: 35%; border-left: 2px solid #0f172a; padding-left: 14px; }}
+        .left-rx {{ width: 66%; padding-right: 12px; }}
+        .right-adv {{ width: 34%; border-left: 2px solid #0f172a; padding-left: 12px; }}
         table {{ width: 100%; border-collapse: collapse; font-size: 13.5px; }}
         th {{ text-align: left; border-bottom: 1.5px solid #0f172a; padding: 5px 4px; font-size: 12.5px; }}
-        .ftr {{ margin-top: 22px; display: flex; justify-content: flex-end; font-size: 13px; }}
+        .ftr {{ margin-top: 18px; display: flex; justify-content: flex-end; font-size: 13px; }}
         .print-btn {{
-            background: #0f766e; color: #ffffff; border: none; padding: 9px 18px;
-            font-size: 14px; font-weight: bold; border-radius: 8px; cursor: pointer; margin-bottom: 10px;
+            background: #0f766e; color: #ffffff; border: none; padding: 8px 16px;
+            font-size: 14px; font-weight: bold; border-radius: 8px; cursor: pointer; margin-bottom: 8px;
         }}
         @media print {{
             .no-print {{ display: none !important; }}
@@ -542,7 +707,7 @@ def render_letterhead_prescription_print(rx: dict):
         <div class="sheet-wrap">
             <div class="meta">
                 <div><strong>Patient:</strong> {p_name} &nbsp;|&nbsp; <strong>Age/Sex:</strong> {p_age} / {p_gender}</div>
-                <div><strong>Token:</strong> #{p_token} &nbsp;|&nbsp; <strong>Date:</strong> {p_date} &nbsp;|&nbsp; <strong>Rx ID:</strong> {p_rxid}</div>
+                <div><strong>Token:</strong> #{p_token} &nbsp;|&nbsp; <strong>Date:</strong> {p_date}</div>
             </div>
             <div class="vitals">
                 <strong>Vitals:</strong> &nbsp;
@@ -553,12 +718,12 @@ def render_letterhead_prescription_print(rx: dict):
             </div>
             <div class="split">
                 <div class="left-rx">
-                    <div style="font-size:16px; font-weight:800; margin-bottom:6px;">℞ Medicines</div>
+                    <div style="font-size:15.5px; font-weight:800; margin-bottom:6px;">℞ Medicines / Injections</div>
                     <table>
                         <thead>
                             <tr>
                                 <th style="width:7%;">#</th>
-                                <th style="width:41%;">Medicine Name</th>
+                                <th style="width:41%;">Medicine / Inj Name</th>
                                 <th style="width:20%;">Dosage</th>
                                 <th style="width:14%;">Days</th>
                                 <th style="width:18%;">Timing</th>
@@ -570,8 +735,8 @@ def render_letterhead_prescription_print(rx: dict):
                     </table>
                 </div>
                 <div class="right-adv">
-                    <div style="font-size:14.5px; font-weight:800; margin-bottom:8px; text-decoration:underline;">Advice / Notes</div>
-                    <div style="font-size:13.5px; line-height:1.55;">{advice_html}</div>
+                    <div style="font-size:14px; font-weight:800; margin-bottom:6px; text-decoration:underline;">Advice / Notes</div>
+                    <div style="font-size:13px; line-height:1.45;">{advice_html}</div>
                 </div>
             </div>
             <div class="ftr">
@@ -581,30 +746,56 @@ def render_letterhead_prescription_print(rx: dict):
     </body>
     </html>
     """
-    components.html(slip_html, height=560, scrolling=True)
+    components.html(slip_html, height=430, scrolling=True)
 
 # =============================================================================
 # STATION A: RECEPTION DESK (?station=reception)
 # =============================================================================
 if STATION_MODE == "reception":
+    render_login_gate(station_label="Reception Desk", allow_doctor_mode=False)
+
     today_s = today_ist().strftime("%Y-%m-%d")
     remote_epoch = int(st.session_state.get("_remote_epoch", 0))
     all_res = _fetch_remote_sheet_data(APPS_SCRIPT_URL, remote_epoch)
-    all_rx = all_res.get("prescriptions", []) if isinstance(all_res, dict) else []
+    remote_rx = all_res.get("prescriptions", []) if isinstance(all_res, dict) else []
+
+    if "rec_local_rx" not in st.session_state or st.session_state.get("_rec_epoch_loaded") != remote_epoch:
+        st.session_state["rec_local_rx"] = list(remote_rx)
+        st.session_state["_rec_epoch_loaded"] = remote_epoch
+
+    all_rx = st.session_state.get("rec_local_rx", [])
     if isinstance(all_res, dict) and all_res.get("status") == "error":
         st.warning(f"Backend sync notice: {all_res.get('message')}")
 
-    r_hdr1, r_hdr2 = st.columns([4.5, 1.2])
-    with r_hdr1:
-        st.caption("Enter **Patient Name, Age, Vitals** and click **Dr Forward** to send to Doctor CPU.")
-    with r_hdr2:
-        if st.button("🔄 Refresh", use_container_width=True):
+    # Top User & Refresh Bar
+    ru1, ru2, ru3 = st.columns([4.8, 1.4, 1.4])
+    with ru1:
+        _r_user = st.session_state.get("staff_locked_user") or st.session_state.get("auth_user", "Reception")
+        st.caption(f"Logged in: **{_r_user}** (RECEPTION) • Date: **{today_s}**")
+    with ru2:
+        if st.button("🔄 Refresh", key="rec_ref_btn", use_container_width=True):
             st.session_state["_remote_epoch"] = remote_epoch + 1
             _fetch_remote_sheet_data.clear()
             st.rerun()
+    with ru3:
+        if st.button("Logout", key="rec_logout_btn", use_container_width=True):
+            st.session_state["auth_role"] = None
+            st.session_state["auth_user"] = None
+            st.session_state["staff_locked_user"] = None
+            st.session_state["staff_session_locked"] = False
+            st.rerun()
+
+    if st.session_state.get("_rec_last_fwd_msg"):
+        st.success(st.session_state.pop("_rec_last_fwd_msg"))
+
+    next_preview_tok = _next_token_for_date(all_rx, today_s)
+    # Undo the increment from preview check
+    st.session_state[f"_local_max_tok_{today_s}"] = next_preview_tok - 1
+
+    st.caption(f"Next Token Today: **#{next_preview_tok}** (Resets automatically to #1 on new date) — Click **Dr Forward** once to send.")
 
     with st.form("reception_only_form", clear_on_submit=True):
-        c1, c2, c3, c4 = st.columns([3, 1.2, 1.3, 2.3])
+        c1, c2, c3, c4 = st.columns([3, 1.1, 1.3, 2.2])
         with c1:
             rec_name = st.text_input("Patient Name*", placeholder="Enter patient full name")
         with c2:
@@ -627,37 +818,116 @@ if STATION_MODE == "reception":
         fwd_clicked = st.form_submit_button("➡️ Dr Forward", type="primary", use_container_width=True)
 
     if fwd_clicked:
-        if not rec_name.strip():
+        p_clean = rec_name.strip()
+        if not p_clean:
             st.warning("Please enter Patient Name.")
         else:
-            with st.spinner("Forwarding to Doctor..."):
-                res = _sync_post_backend({
-                    "action": "reception_forward_patient",
-                    "date": today_s,
-                    "patient_name": rec_name.strip(),
-                    "age": rec_age.strip(),
-                    "gender": rec_gender,
-                    "doctor_name": rec_doc.strip() or DEFAULT_DOCTOR_NAME,
-                    "bp": rec_bp.strip(),
-                    "temp": rec_temp.strip(),
-                    "pulse_spo2": rec_pulse.strip(),
-                    "rbs": rec_rbs.strip(),
-                    "actor_name": "Reception",
-                })
-            if res.get("status") == "success":
-                st.success(f"Forwarded to Doctor! Token #{res.get('token_no')} ({res.get('entry_id')})")
-                st.session_state["_remote_epoch"] = remote_epoch + 1
-                _fetch_remote_sheet_data.clear()
-                st.rerun()
+            # Anti-duplicate guard against double-clicks within 6 seconds
+            dedup_sig = hashlib.md5(f"{today_s}|{p_clean.lower()}|{rec_age.strip()}|{rec_bp.strip()}".encode()).hexdigest()
+            now_ts = datetime.now().timestamp()
+            last_sig = st.session_state.get("_rec_last_sig", "")
+            last_ts = float(st.session_state.get("_rec_last_ts", 0.0))
+            if dedup_sig == last_sig and (now_ts - last_ts) < 6.0:
+                st.info("Already forwarded to Doctor.")
             else:
-                st.error(f"Failed: {res.get('message')}")
+                st.session_state["_rec_last_sig"] = dedup_sig
+                st.session_state["_rec_last_ts"] = now_ts
+                assigned_tok = _next_token_for_date(all_rx, today_s)
+                with st.spinner("Forwarding to Doctor..."):
+                    res = _sync_post_backend({
+                        "action": "reception_forward_patient",
+                        "date": today_s,
+                        "token_no": assigned_tok,
+                        "patient_name": p_clean,
+                        "age": rec_age.strip(),
+                        "gender": rec_gender,
+                        "doctor_name": rec_doc.strip() or DEFAULT_DOCTOR_NAME,
+                        "bp": rec_bp.strip(),
+                        "temp": rec_temp.strip(),
+                        "pulse_spo2": rec_pulse.strip(),
+                        "rbs": rec_rbs.strip(),
+                        "actor_name": _r_user,
+                    })
+                if res.get("status") == "success":
+                    final_tok = res.get("token_no") or assigned_tok
+                    new_item = {
+                        "entry_id": res.get("entry_id", f"RX-{today_s.replace('-', '')}-{final_tok}"),
+                        "token_no": final_tok,
+                        "date": today_s,
+                        "patient_name": p_clean,
+                        "age": rec_age.strip(),
+                        "gender": rec_gender,
+                        "bp": rec_bp.strip(),
+                        "temp": rec_temp.strip(),
+                        "pulse_spo2": rec_pulse.strip(),
+                        "rbs": rec_rbs.strip(),
+                        "doctor_name": rec_doc.strip() or DEFAULT_DOCTOR_NAME,
+                        "status": "WAITING_DOCTOR",
+                    }
+                    st.session_state["rec_local_rx"] = all_rx + [new_item]
+                    st.session_state["_rec_last_fwd_msg"] = f"✅ Forwarded to Doctor! Token #{final_tok} — {p_clean}"
+                    _fetch_remote_sheet_data.clear()
+                    st.rerun()
+                else:
+                    st.error(f"Failed: {res.get('message')}")
+
+    # Today's OP Queue with Clear Live Status (NO RX ID column)
+    def _friendly_status(st_raw: str) -> str:
+        s = str(st_raw or "").strip().upper()
+        if s == "WAITING_DOCTOR":
+            return "✅ Forwarded to Doctor (Waiting)"
+        if s == "READY_FOR_PHARMACY":
+            return "💊 Doctor Done -> At Pharmacy"
+        if s == "COMPLETED":
+            return "✔️ Completed"
+        return s or "✅ Forwarded"
 
     today_q = [r for r in all_rx if str(r.get("date", "")).strip() == today_s]
+    st.markdown(f"#### Today's OP Queue ({today_s}) — {len(today_q)} Patients")
     if today_q:
-        st.markdown(f"#### Today's OP Queue ({today_s})")
-        q_df = pd.DataFrame(today_q)
-        show_cols = [c for c in ["token_no", "entry_id", "patient_name", "age", "bp", "temp", "pulse_spo2", "rbs", "status"] if c in q_df.columns]
-        st.dataframe(q_df[show_cols], use_container_width=True, hide_index=True)
+        q_rows = []
+        for r in reversed(today_q):
+            q_rows.append({
+                "Token": f"#{r.get('token_no', '')}",
+                "Patient Name": r.get("patient_name", ""),
+                "Age / Sex": f"{r.get('age', '')} / {r.get('gender', '')}",
+                "BP": r.get("bp", "") or "-",
+                "Temp": r.get("temp", "") or "-",
+                "Pulse/SpO2": r.get("pulse_spo2", "") or "-",
+                "RBS": r.get("rbs", "") or "-",
+                "Status": _friendly_status(r.get("status", "")),
+            })
+        st.dataframe(pd.DataFrame(q_rows), use_container_width=True, hide_index=True)
+    else:
+        st.info("No OP patients registered today yet. First patient will be Token #1.")
+
+    # 1-Month OP History (Date-Wise) in Reception
+    with st.expander("📅 1-Month OP History (Last 30 Days)", expanded=False):
+        one_m_ago = today_ist() - timedelta(days=30)
+        h_date = st.date_input(
+            "Select Date",
+            value=today_ist() - timedelta(days=1),
+            min_value=one_m_ago,
+            max_value=today_ist(),
+            format="DD/MM/YYYY",
+            key="rec_hist_date",
+        )
+        h_iso = h_date.strftime("%Y-%m-%d")
+        h_list = [r for r in all_rx if str(r.get("date", "")).strip() == h_iso]
+        if h_list:
+            h_rows = [{
+                "Token": f"#{r.get('token_no', '')}",
+                "Patient Name": r.get("patient_name", ""),
+                "Age / Sex": f"{r.get('age', '')} / {r.get('gender', '')}",
+                "BP": r.get("bp", "") or "-",
+                "Temp": r.get("temp", "") or "-",
+                "Pulse/SpO2": r.get("pulse_spo2", "") or "-",
+                "RBS": r.get("rbs", "") or "-",
+                "Status": _friendly_status(r.get("status", "")),
+            } for r in h_list]
+            st.dataframe(pd.DataFrame(h_rows), use_container_width=True, hide_index=True)
+        else:
+            st.info(f"No OP records found on {h_date.strftime('%d/%m/%Y')}.")
 
     st.stop()
 
@@ -665,15 +935,56 @@ if STATION_MODE == "reception":
 # STATION B: DOCTOR CONSULTATION (?station=doctor)
 # =============================================================================
 if STATION_MODE == "doctor":
+    render_login_gate(station_label="Doctor Consultation Desk", allow_doctor_mode=True)
+
     today_s = today_ist().strftime("%Y-%m-%d")
     remote_epoch = int(st.session_state.get("_remote_epoch", 0))
     all_res = _fetch_remote_sheet_data(APPS_SCRIPT_URL, remote_epoch)
-    all_rx = all_res.get("prescriptions", []) if isinstance(all_res, dict) else []
+    remote_rx = all_res.get("prescriptions", []) if isinstance(all_res, dict) else []
+
+    if "dr_local_rx" not in st.session_state or st.session_state.get("_dr_epoch_loaded") != remote_epoch:
+        st.session_state["dr_local_rx"] = list(remote_rx)
+        st.session_state["_dr_epoch_loaded"] = remote_epoch
+
+    all_rx = st.session_state.get("dr_local_rx", [])
     if isinstance(all_res, dict) and all_res.get("status") == "error":
         st.warning(f"Backend sync notice: {all_res.get('message')}")
-    waiting_list = [r for r in all_rx if str(r.get("status", "")).strip() == "WAITING_DOCTOR"]
 
-    d_top1, d_top2, d_top3 = st.columns([3.4, 2.0, 1.1])
+    # Today's Reception Queue sorted by Token # (Only today's WAITING_DOCTOR patients)
+    waiting_list = [
+        r for r in all_rx
+        if str(r.get("status", "")).strip() == "WAITING_DOCTOR"
+        and str(r.get("date", "")).strip() == today_s
+    ]
+    def _tok_sort(item):
+        try:
+            return int(float(str(item.get("token_no", 0) or 0)))
+        except Exception:
+            return 9999
+    waiting_list = sorted(waiting_list, key=_tok_sort)
+
+    # Top User & Logout Bar
+    du1, du2, du3 = st.columns([4.8, 1.4, 1.4])
+    with du1:
+        _d_user = st.session_state.get("auth_user", DEFAULT_DOCTOR_NAME)
+        st.caption(f"Logged in: **{_d_user}** • Date: **{today_s}**")
+    with du2:
+        if st.button("🔄 Refresh Queue", key="dr_ref_btn", use_container_width=True):
+            st.session_state["_remote_epoch"] = remote_epoch + 1
+            _fetch_remote_sheet_data.clear()
+            st.rerun()
+    with du3:
+        if st.button("Logout", key="dr_logout_btn", use_container_width=True):
+            st.session_state["auth_role"] = None
+            st.session_state["auth_user"] = None
+            st.session_state["staff_locked_user"] = None
+            st.session_state["staff_session_locked"] = False
+            st.rerun()
+
+    if st.session_state.get("_dr_last_fwd_msg"):
+        st.success(st.session_state.pop("_dr_last_fwd_msg"))
+
+    d_top1, d_top2 = st.columns([3.8, 2.2])
     with d_top1:
         dr_source = st.radio(
             "Source",
@@ -683,27 +994,22 @@ if STATION_MODE == "doctor":
         )
     with d_top2:
         dr_name_val = st.text_input("Doctor", value=DEFAULT_DOCTOR_NAME, label_visibility="collapsed")
-    with d_top3:
-        if st.button("🔄 Refresh", use_container_width=True):
-            st.session_state["_remote_epoch"] = remote_epoch + 1
-            _fetch_remote_sheet_data.clear()
-            st.rerun()
 
     selected_rx = None
     is_walkin = dr_source.startswith("✍️")
     if not is_walkin:
         if not waiting_list:
-            st.info("No patients waiting from Reception right now. Switch to **Walk-in / Reception Leave** above to enter Name & Vitals directly.")
+            st.info("No patients waiting in today's Reception Queue right now. Switch to **Walk-in / Reception Leave** above if Reception is on leave.")
         else:
             w_labels = [
-                f"Token #{r.get('token_no')} — {r.get('patient_name')} ({r.get('age')}/{r.get('gender')}) [{r.get('entry_id')}]"
+                f"Token #{r.get('token_no')} — {r.get('patient_name')} ({r.get('age')}/{r.get('gender')}) | BP: {r.get('bp') or '-'}"
                 for r in waiting_list
             ]
-            w_idx = st.selectbox("Select Patient", range(len(w_labels)), format_func=lambda i: w_labels[i])
+            w_idx = st.selectbox("Select Patient from Queue", range(len(w_labels)), format_func=lambda i: w_labels[i])
             selected_rx = waiting_list[w_idx]
 
     if selected_rx or is_walkin:
-        rx_key = str(selected_rx.get("entry_id", "walkin")) if selected_rx else "walkin"
+        rx_key = f"tok_{selected_rx.get('token_no')}_{selected_rx.get('patient_name')}" if selected_rx else "walkin"
 
         st.markdown('<div class="vitals-strip">', unsafe_allow_html=True)
         p1, p2, p3, v1, v2, v3, v4 = st.columns([2.4, 0.9, 1.0, 1.1, 1.0, 1.3, 1.1])
@@ -725,16 +1031,17 @@ if STATION_MODE == "doctor":
             pt_rbs = st.text_input("RBS", value=str(selected_rx.get("rbs", "")) if selected_rx else "", placeholder="110", key=f"dr_rbs_{rx_key}")
         st.markdown('</div>', unsafe_allow_html=True)
 
-        left_rx_col, right_adv_col = st.columns([1.85, 1.0])
+        left_rx_col, right_adv_col = st.columns([1.95, 1.0])
         with left_rx_col:
-            st.markdown("#### ℞ Medicines & Dosages")
+            st.markdown("#### ℞ Medicines & Injections")
+            st.caption("For Injections: type **Inj ...** in Medicine Name & choose **STAT / IM / IV / BD** in Dosage.")
             med_df_key = f"dr_meds_df_{rx_key}"
             if med_df_key not in st.session_state:
                 st.session_state[med_df_key] = pd.DataFrame([
-                    {"Medicine Name": "", "Dosage": "1-0-1", "Days": "5 Days", "Timing": "After Food"},
-                    {"Medicine Name": "", "Dosage": "0-0-1", "Days": "5 Days", "Timing": "After Food"},
-                    {"Medicine Name": "", "Dosage": "1-0-0", "Days": "5 Days", "Timing": "Before Food"},
-                    {"Medicine Name": "", "Dosage": "", "Days": "", "Timing": ""},
+                    {"Medicine / Inj Name": "", "Dosage": "1-0-1", "Days": "5 Days", "Timing": "After Food"},
+                    {"Medicine / Inj Name": "", "Dosage": "0-0-1", "Days": "5 Days", "Timing": "After Food"},
+                    {"Medicine / Inj Name": "", "Dosage": "STAT", "Days": "1 Day", "Timing": "IM / IV"},
+                    {"Medicine / Inj Name": "", "Dosage": "", "Days": "", "Timing": ""},
                 ])
 
             edited_meds = st.data_editor(
@@ -743,16 +1050,16 @@ if STATION_MODE == "doctor":
                 use_container_width=True,
                 key=f"dr_editor_{rx_key}",
                 column_config={
-                    "Medicine Name": st.column_config.TextColumn("Medicine Name", width="large"),
+                    "Medicine / Inj Name": st.column_config.TextColumn("Medicine / Inj Name", width="large"),
                     "Dosage": st.column_config.SelectboxColumn(
                         "Dosage",
-                        options=["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "1-1-0", "SOS", "STAT"],
+                        options=["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "1-1-0", "STAT", "BD", "TDS", "SOS"],
                         width="small",
                     ),
                     "Days": st.column_config.TextColumn("Days", width="small"),
                     "Timing": st.column_config.SelectboxColumn(
                         "Timing",
-                        options=["After Food", "Before Food", "With Food", "Empty Stomach", "Bedtime", "SOS"],
+                        options=["After Food", "Before Food", "With Food", "Empty Stomach", "Bedtime", "IM / IV", "IM", "IV", "SC", "SOS"],
                         width="medium",
                     ),
                 },
@@ -763,19 +1070,19 @@ if STATION_MODE == "doctor":
             st.markdown("#### 📝 Advice / Notes")
             advice_notes = st.text_area(
                 "Advice / Notes",
-                height=245,
+                height=135,
                 placeholder="• Drink plenty of water\n• Avoid spicy/oily food\n• Review after 5 days",
                 key=f"dr_adv_{rx_key}",
                 label_visibility="collapsed",
             )
             st.markdown('</div>', unsafe_allow_html=True)
 
-        st.markdown("<hr style='margin:6px 0 10px 0;opacity:0.25;'>", unsafe_allow_html=True)
+        st.markdown("<hr style='margin:6px 0 8px 0;opacity:0.25;'>", unsafe_allow_html=True)
         fc1, fc2, fc3 = st.columns([1.2, 2.3, 1.5])
         with fc1:
             dr_fee_box = st.number_input("Dr Fees (₹)", min_value=0, step=50, value=250, key=f"dr_fee_box_{rx_key}")
         with fc2:
-            st.caption("Forwards prescription (without Dr Fee on print) & auto-fills Name, Age, and Dr Fee at Pharmacy.")
+            st.caption("Sends Rx to Pharmacy (Dr Fee stays hidden on letterhead print).")
         with fc3:
             if st.button("💊 Forward to Pharmacy", type="primary", use_container_width=True, key=f"dr_fwd_btn_{rx_key}"):
                 if not pt_name.strip():
@@ -783,7 +1090,7 @@ if STATION_MODE == "doctor":
                 else:
                     clean_meds = []
                     for _, row in edited_meds.iterrows():
-                        m_nm = str(row.get("Medicine Name", "") or "").strip()
+                        m_nm = str(row.get("Medicine / Inj Name", "") or "").strip()
                         if m_nm:
                             clean_meds.append({
                                 "name": m_nm,
@@ -791,10 +1098,12 @@ if STATION_MODE == "doctor":
                                 "days": str(row.get("Days", "") or "").strip(),
                                 "food": str(row.get("Timing", "") or "").strip(),
                             })
+                    tok_for_rx = selected_rx.get("token_no") if selected_rx else _next_token_for_date(all_rx, today_s)
                     with st.spinner("Forwarding to Pharmacy..."):
                         res = _sync_post_backend({
                             "action": "doctor_forward_pharmacy",
                             "entry_id": str(selected_rx.get("entry_id", "")) if selected_rx else "",
+                            "token_no": tok_for_rx,
                             "date": str(selected_rx.get("date", today_s)) if selected_rx else today_s,
                             "patient_name": pt_name.strip(),
                             "age": pt_age.strip(),
@@ -812,12 +1121,100 @@ if STATION_MODE == "doctor":
                     if res.get("status") == "success":
                         if med_df_key in st.session_state:
                             del st.session_state[med_df_key]
-                        st.success(f"Forwarded to Pharmacy! ({res.get('entry_id')})")
-                        st.session_state["_remote_epoch"] = remote_epoch + 1
+                        # Update local state immediately so queue disappears & forwarded list updates
+                        updated_local = []
+                        matched_existing = False
+                        for item in all_rx:
+                            if selected_rx and str(item.get("entry_id", "")) == str(selected_rx.get("entry_id", "")):
+                                item_copy = dict(item)
+                                item_copy.update({
+                                    "patient_name": pt_name.strip(),
+                                    "age": pt_age.strip(),
+                                    "gender": pt_gender,
+                                    "bp": pt_bp.strip(),
+                                    "temp": pt_temp.strip(),
+                                    "pulse_spo2": pt_pulse.strip(),
+                                    "rbs": pt_rbs.strip(),
+                                    "medicines_json": clean_meds,
+                                    "advice_notes": advice_notes.strip(),
+                                    "dr_fee": float(dr_fee_box),
+                                    "status": "READY_FOR_PHARMACY",
+                                })
+                                updated_local.append(item_copy)
+                                matched_existing = True
+                            else:
+                                updated_local.append(item)
+                        if not matched_existing:
+                            updated_local.append({
+                                "entry_id": res.get("entry_id", ""),
+                                "token_no": res.get("token_no") or tok_for_rx,
+                                "date": today_s,
+                                "patient_name": pt_name.strip(),
+                                "age": pt_age.strip(),
+                                "gender": pt_gender,
+                                "bp": pt_bp.strip(),
+                                "temp": pt_temp.strip(),
+                                "pulse_spo2": pt_pulse.strip(),
+                                "rbs": pt_rbs.strip(),
+                                "medicines_json": clean_meds,
+                                "advice_notes": advice_notes.strip(),
+                                "dr_fee": float(dr_fee_box),
+                                "status": "READY_FOR_PHARMACY",
+                            })
+                        st.session_state["dr_local_rx"] = updated_local
+                        st.session_state["_dr_last_fwd_msg"] = f"✅ Forwarded to Pharmacy! Token #{tok_for_rx} — {pt_name.strip()} (Dr Fee: ₹{int(dr_fee_box)})"
                         _fetch_remote_sheet_data.clear()
                         st.rerun()
                     else:
                         st.error(f"Error: {res.get('message')}")
+
+    # Today's Forwarded to Pharmacy List (Clear Confirmation for Doctor — NO RX ID)
+    fwd_today_list = [
+        r for r in all_rx
+        if str(r.get("date", "")).strip() == today_s
+        and str(r.get("status", "")).strip() in ("READY_FOR_PHARMACY", "COMPLETED")
+    ]
+    if fwd_today_list:
+        st.markdown(f"#### ✅ Forwarded to Pharmacy Today ({today_s}) — {len(fwd_today_list)} Patients")
+        f_rows = []
+        for r in reversed(fwd_today_list):
+            st_lbl = "💊 Sent to Pharmacy (Ready)" if str(r.get("status", "")).strip() == "READY_FOR_PHARMACY" else "✔️ Billed at Pharmacy"
+            f_rows.append({
+                "Token": f"#{r.get('token_no', '')}",
+                "Patient Name": r.get("patient_name", ""),
+                "Age / Sex": f"{r.get('age', '')} / {r.get('gender', '')}",
+                "Medicines / Inj": _format_rx_summary_text(r.get("medicines_json", [])),
+                "Dr Fee": f"₹{int(float(r.get('dr_fee', 0) or 0))}",
+                "Status": st_lbl,
+            })
+        st.dataframe(pd.DataFrame(f_rows), use_container_width=True, hide_index=True)
+
+    # 1-Month Consultation History in Doctor Desk
+    with st.expander("📅 1-Month Consultation History (Last 30 Days)", expanded=False):
+        one_m_ago_d = today_ist() - timedelta(days=30)
+        dh_date = st.date_input(
+            "Select Date",
+            value=today_ist() - timedelta(days=1),
+            min_value=one_m_ago_d,
+            max_value=today_ist(),
+            format="DD/MM/YYYY",
+            key="dr_hist_date",
+        )
+        dh_iso = dh_date.strftime("%Y-%m-%d")
+        dh_list = [r for r in all_rx if str(r.get("date", "")).strip() == dh_iso]
+        if dh_list:
+            dh_rows = [{
+                "Token": f"#{r.get('token_no', '')}",
+                "Patient Name": r.get("patient_name", ""),
+                "Age / Sex": f"{r.get('age', '')} / {r.get('gender', '')}",
+                "Vitals": f"BP:{r.get('bp') or '-'} | T:{r.get('temp') or '-'} | P:{r.get('pulse_spo2') or '-'}",
+                "Medicines / Inj": _format_rx_summary_text(r.get("medicines_json", [])),
+                "Advice": r.get("advice_notes", "") or "—",
+                "Dr Fee": f"₹{int(float(r.get('dr_fee', 0) or 0))}",
+            } for r in dh_list]
+            st.dataframe(pd.DataFrame(dh_rows), use_container_width=True, hide_index=True)
+        else:
+            st.info(f"No consultation records found on {dh_date.strftime('%d/%m/%Y')}.")
 
     st.stop()
 
@@ -856,9 +1253,10 @@ def _build_day_closing_grand_total_row(sheet_name: str, df_sheet: pd.DataFrame, 
     return row
 
 def _bg_post_worker(url: str, payload: dict):
-    """Sends write/edit/delete + day closing grand total sync to Google Sheets asynchronously."""
+    """Sends write/edit/delete + day closing grand total sync to Google Sheets asynchronously using pooled session."""
     try:
-        requests.post(url, json=payload, timeout=15, allow_redirects=True)
+        sess = _get_http_session()
+        sess.post(url, json=payload, timeout=14, allow_redirects=True)
         sheet_target = payload.get("sheet_name") or (
             "Patient_Counter" if payload.get("action") == "add_patient_counter"
             else "Expenditures" if payload.get("action") == "add_expenditure"
@@ -867,34 +1265,14 @@ def _bg_post_worker(url: str, payload: dict):
         )
         d_str = str(payload.get("date") or (payload.get("data", {}) or {}).get("date") or date.today().strftime("%Y-%m-%d")).strip()
         if sheet_target and payload.get("action") != "sync_day_grand_total":
-            requests.post(url, json={
+            sess.post(url, json={
                 "action": "sync_day_grand_total",
                 "sheet_name": sheet_target,
                 "date": d_str,
                 "grand_total_row": payload.get("grand_total_row", {}),
-            }, timeout=15, allow_redirects=True)
+            }, timeout=14, allow_redirects=True)
     except Exception:
         pass
-
-def _get_effective_owner_pin() -> str:
-    override_pin = str(st.session_state.get("runtime_owner_pin", "") or "").strip()
-    return override_pin if override_pin else OWNER_PIN
-
-def _is_valid_staff_pin(staff_name: str, entered_pin: str) -> bool:
-    pin_clean = str(entered_pin or "").strip()
-    if not pin_clean:
-        return False
-    name_key = str(staff_name or "").strip().lower()
-    runtime_map = st.session_state.get("runtime_staff_pin_map", {})
-    if isinstance(runtime_map, dict) and name_key in runtime_map:
-        return pin_clean == str(runtime_map[name_key]).strip()
-    if name_key in STAFF_PIN_MAP:
-        return pin_clean == STAFF_PIN_MAP[name_key]
-    return pin_clean in STAFF_PINS
-
-def _is_strict_staff_session() -> bool:
-    locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
-    return bool(st.session_state.get("staff_session_locked", False) or locked_staff)
 
 def fire_and_forget_backend(payload: dict):
     if not APPS_SCRIPT_URL:
@@ -936,87 +1314,6 @@ def force_remote_reload():
     st.session_state["_remote_epoch"] = int(st.session_state.get("_remote_epoch", 0)) + 1
     st.session_state["_local_store_ready"] = False
     _fetch_remote_sheet_data.clear()
-
-def render_login_gate():
-    if st.session_state.get("auth_role") in ("staff", "owner"):
-        return True
-
-    _, mid_col, _ = st.columns([1.3, 1.4, 1.3])
-    with mid_col:
-        with st.container(border=True):
-            st.markdown("### Staff & Owner Login")
-            st.caption(f"Authorized Staff ({len(STAFF_NAMES)}) and Owner access only.")
-
-            role_choice = st.selectbox("Login As", ["Staff", "Owner"], key="login_role_select")
-            is_owner_role = role_choice == "Owner"
-            name_label = "Owner Name" if is_owner_role else "Staff Name"
-            placeholder_name = "-- Select Name --"
-            if is_owner_role:
-                name_options = [OWNER_NAME]
-            else:
-                name_options = [placeholder_name] + [n for n in STAFF_NAMES if n != placeholder_name]
-
-            with st.form("login_gate_form", clear_on_submit=False):
-                selected_person = st.selectbox(name_label, name_options, index=0, key="login_person_select")
-                entered_pin = st.text_input("Enter PIN", type="password", placeholder="••••", key="login_pin_input")
-                submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
-
-            if submitted:
-                if not is_owner_role and selected_person == placeholder_name:
-                    st.warning("Please select your name first.")
-                    st.stop()
-                pin_clean = str(entered_pin or "").strip()
-                active_owner_pin = _get_effective_owner_pin()
-                if is_owner_role:
-                    if pin_clean == active_owner_pin and active_owner_pin:
-                        st.session_state["auth_role"] = "owner"
-                        st.session_state["auth_user"] = selected_person
-                        st.session_state["staff_locked_user"] = None
-                        st.session_state["staff_session_locked"] = False
-                        st.session_state["owner_unlocked"] = True
-                        st.rerun()
-                    else:
-                        st.error("Invalid Owner PIN.")
-                else:
-                    if _is_valid_staff_pin(selected_person, pin_clean):
-                        st.session_state["auth_role"] = "staff"
-                        st.session_state["auth_user"] = selected_person
-                        st.session_state["staff_locked_user"] = selected_person
-                        st.session_state["staff_session_locked"] = True
-                        st.session_state["owner_unlocked"] = False
-                        st.rerun()
-                    else:
-                        st.error("Invalid Staff PIN.")
-
-            with st.expander("Forgot or Reset PIN", expanded=False):
-                st.caption("Reset using Owner PIN. Update Secrets for permanent save.")
-                reset_target_options = [f"Owner ({OWNER_NAME})"] + [n for n in STAFF_NAMES if n != placeholder_name]
-                r_target = st.selectbox("Select Account", reset_target_options, key="reset_pin_target")
-                r_col1, r_col2 = st.columns(2)
-                with r_col1:
-                    r_owner_pin = st.text_input("Owner PIN", type="password", placeholder="••••", key="reset_confirm_owner_pin")
-                with r_col2:
-                    r_new_pin = st.text_input("New PIN (4+ digits)", type="password", placeholder="••••", key="reset_new_pin_val")
-
-                if st.button("Reset PIN", key="btn_do_reset_pin", use_container_width=True):
-                    confirm_o = str(r_owner_pin or "").strip()
-                    new_p = str(r_new_pin or "").strip()
-                    if not confirm_o or confirm_o != _get_effective_owner_pin():
-                        st.error("Please enter a valid Owner PIN.")
-                    elif not new_p or len(new_p) < 4:
-                        st.warning("Enter at least 4 digits for the new PIN.")
-                    else:
-                        if r_target.startswith("Owner"):
-                            st.session_state["runtime_owner_pin"] = new_p
-                            st.success(f'Owner PIN updated for session. Save OWNER_PIN = "{new_p}" in Secrets.')
-                        else:
-                            s_key = r_target.strip().lower()
-                            rmap = dict(st.session_state.get("runtime_staff_pin_map", {}))
-                            rmap[s_key] = new_p
-                            st.session_state["runtime_staff_pin_map"] = rmap
-                            st.success(f'PIN updated for {r_target}. Add "{r_target}" = "{new_p}" under [STAFF_PINS] in Secrets.')
-
-    st.stop()
 
 def get_staff_dropdown_config():
     locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
@@ -1604,9 +1901,9 @@ def append_grand_total_row(df: pd.DataFrame) -> pd.DataFrame:
     return pd.concat([clean_df, pd.DataFrame([total_row])], ignore_index=True)
 
 # -----------------------------------------------------------------------------
-# LOGIN & INITIAL SESSION CACHE LOAD
+# LOGIN & INITIAL SESSION CACHE LOAD (PHARMACY & COUNTER)
 # -----------------------------------------------------------------------------
-render_login_gate()
+render_login_gate(station_label="Pharmacy & Counter", allow_doctor_mode=False)
 
 if not st.session_state.get("_local_store_ready", False):
     remote_epoch = int(st.session_state.get("_remote_epoch", 0))
@@ -1724,7 +2021,7 @@ EXPENSE_CATEGORY_OPTIONS = [
 TODAY_ISO = date.today().strftime("%Y-%m-%d")
 
 # =============================================================================
-# TAB 1: 1. Patient Counter (+ Doctor Rx Queue Print & Auto-Fill)
+# TAB 1: 1. Patient Counter (+ Doctor Rx Queue Print — NO RX ID & NO Dr Fee Auto-Fill)
 # =============================================================================
 if selected_tab == "1. Patient Counter":
     ready_rx_list = [r for r in rx_records if str(r.get("status", "")).strip() == "READY_FOR_PHARMACY"]
@@ -1741,7 +2038,7 @@ if selected_tab == "1. Patient Counter":
                     st.rerun()
 
             rx_opts = ["(Manual Walk-in Entry — Do Not Auto-Fill)"] + [
-                f"Token #{r.get('token_no')} — {r.get('patient_name')} (Age: {r.get('age')}) | Dr Fee: ₹{r.get('dr_fee', 0)} [{r.get('entry_id')}]"
+                f"Token #{r.get('token_no')} — {r.get('patient_name')} (Age: {r.get('age')}) | Suggested Dr Fee: ₹{int(float(r.get('dr_fee', 0) or 0))}"
                 for r in ready_rx_list
             ]
             chosen_rx_idx = st.selectbox(
@@ -1758,17 +2055,20 @@ if selected_tab == "1. Patient Counter":
 
     st.subheader("1. Patient Counter — Dr Fees & Medicine Sale")
 
-    rx_tag = str(selected_rx_obj.get("entry_id", "manual")) if selected_rx_obj else "manual"
+    rx_tag = f"tok_{selected_rx_obj.get('token_no')}_{selected_rx_obj.get('patient_name')}" if selected_rx_obj else "manual"
     prefill_patient = str(selected_rx_obj.get("patient_name", "")) if selected_rx_obj else ""
     prefill_age = str(selected_rx_obj.get("age", "")) if selected_rx_obj else ""
     prefill_doc = str(selected_rx_obj.get("doctor_name", DEFAULT_DOCTOR_NAME)) if selected_rx_obj else DEFAULT_DOCTOR_NAME
-    prefill_dr_fee = float(selected_rx_obj.get("dr_fee", 0) or 0) if selected_rx_obj else 0.0
     prefill_rx_id = str(selected_rx_obj.get("entry_id", "")) if selected_rx_obj else ""
+    prefill_tok = str(selected_rx_obj.get("token_no", "")) if selected_rx_obj else ""
     prefill_note = ""
-    if prefill_rx_id and prefill_age:
-        prefill_note = f"{prefill_rx_id} | Age: {prefill_age}"
-    elif prefill_rx_id:
-        prefill_note = prefill_rx_id
+    if prefill_tok and prefill_age:
+        prefill_note = f"Token #{prefill_tok} | Age: {prefill_age}"
+    elif prefill_tok:
+        prefill_note = f"Token #{prefill_tok}"
+
+    if selected_rx_obj and float(selected_rx_obj.get("dr_fee", 0) or 0) > 0:
+        st.caption(f"Doctor Suggested Fee: **₹{int(float(selected_rx_obj.get('dr_fee', 0)))}** — Please enter below under **Dr Fee Cash** or **Dr Fee PhonePe** based on how the patient paid.")
 
     with st.form("patient_counter_batch_form", clear_on_submit=False):
         c1, c2 = st.columns(2)
@@ -1792,11 +2092,12 @@ if selected_tab == "1. Patient Counter":
                 key=f"{_widget_key('cnt_doctor')}_{rx_tag}",
             )
 
+        # Do NOT auto-fill Dr Fee Cash or PhonePe because payment mode is chosen at counter
         f1, f2 = st.columns(2)
         with f1:
-            dr_cash = amount_input("Dr Fee Cash (₹)", key=f"cnt_dr_cash_{rx_tag}", default_val=prefill_dr_fee)
+            dr_cash = amount_input("Dr Fee Cash (₹)", key=f"cnt_dr_cash_{rx_tag}", default_val=None)
         with f2:
-            dr_phonepe = amount_input("Dr Fee PhonePe (₹)", key=f"cnt_dr_phonepe_{rx_tag}")
+            dr_phonepe = amount_input("Dr Fee PhonePe (₹)", key=f"cnt_dr_phonepe_{rx_tag}", default_val=None)
 
         f3, f4 = st.columns(2)
         with f3:
@@ -1807,7 +2108,7 @@ if selected_tab == "1. Patient Counter":
         cnt_notes = st.text_input(
             "Notes (Optional)",
             value=prefill_note,
-            placeholder="Rx / Walk-in medicine only",
+            placeholder="Token # / Walk-in medicine only",
             key=f"{_widget_key('cnt_notes')}_{rx_tag}",
         )
 
