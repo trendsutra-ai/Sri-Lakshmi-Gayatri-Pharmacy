@@ -1,7 +1,6 @@
 import streamlit as st
 import requests
 import pandas as pd
-import plotly.express as px
 import base64
 import io
 import os
@@ -456,7 +455,7 @@ def _parse_api_response(resp: requests.Response) -> dict:
             "message": f"Non-JSON response (HTTP {resp.status_code}): {snippet}",
         }
 
-@st.cache_data(ttl=120, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def _fetch_remote_sheet_data(url: str, force_epoch: int):
     if not url:
         return {"status": "error", "message": "APPS_SCRIPT_URL not set in Streamlit Secrets."}
@@ -693,8 +692,8 @@ def render_letterhead_prescription_print(rx: dict):
             display: flex; min-height: 220px; border-top: 1.5px solid #0f172a;
             border-bottom: 1.5px solid #0f172a; padding-top: 8px; padding-bottom: 8px;
         }}
-        .left-rx {{ width: 74%; padding-right: 12px; }}
-        .right-adv {{ width: 26%; border-left: 2px solid #0f172a; padding-left: 12px; }}
+        .left-rx {{ width: 81%; padding-right: 10px; }}
+        .right-adv {{ width: 19%; border-left: 2px solid #0f172a; padding-left: 10px; }}
         table {{ width: 100%; border-collapse: collapse; font-size: 13.5px; }}
         th {{ text-align: left; border-bottom: 1.5px solid #0f172a; padding: 5px 4px; font-size: 12.5px; }}
         .ftr {{ margin-top: 18px; display: flex; justify-content: flex-end; font-size: 13px; }}
@@ -748,9 +747,7 @@ def render_letterhead_prescription_print(rx: dict):
                     <div style="font-size:13px; line-height:1.45;">{advice_html}</div>
                 </div>
             </div>
-            <div class="ftr">
-                <div><strong>Doctor Signature:</strong> ______________________</div>
-            </div>
+
         </div>
     </body>
     </html>
@@ -803,35 +800,58 @@ if STATION_MODE == "reception":
 
     st.caption(f"Next Token Today: **#{next_preview_tok}** (Resets automatically to #1 on new date) — Click **Dr Forward** once to send.")
 
-    with st.form("reception_only_form", clear_on_submit=True):
-        c1, c2, c3, c4 = st.columns([3, 1.1, 1.3, 2.2])
-        with c1:
-            rec_name = st.text_input("Patient Name*", placeholder="Enter patient full name")
-        with c2:
-            rec_age = st.text_input("Age*", placeholder="e.g. 42 Y")
-        with c3:
-            rec_gender = st.selectbox("Sex", ["Male", "Female", "Other"])
-        with c4:
-            rec_doc = st.text_input("Doctor", value=DEFAULT_DOCTOR_NAME)
+    # Fresh OP Entry Inputs (Outside st.form so both Dr Forward & Print OP work side-by-side instantly)
+    _rec_fver = int(st.session_state.get("_rec_form_ver", 0))
+    c1, c2, c3, c4 = st.columns([3, 1.1, 1.3, 2.2])
+    with c1:
+        rec_name = st.text_input("Patient Name*", placeholder="Enter patient full name", key=f"rec_nm_v{_rec_fver}")
+    with c2:
+        rec_age = st.text_input("Age*", placeholder="e.g. 42 Y", key=f"rec_age_v{_rec_fver}")
+    with c3:
+        rec_gender = st.selectbox("Sex", ["Male", "Female", "Other"], key=f"rec_sex_v{_rec_fver}")
+    with c4:
+        rec_doc = st.text_input("Doctor", value=DEFAULT_DOCTOR_NAME, key=f"rec_doc_v{_rec_fver}")
 
-        v1, v2, v3, v4 = st.columns(4)
-        with v1:
-            rec_bp = st.text_input("BP (mmHg)", placeholder="120/80")
-        with v2:
-            rec_temp = st.text_input("Temp (°F)", placeholder="98.6")
-        with v3:
-            rec_pulse = st.text_input("Pulse / SpO2", placeholder="78 / 99%")
-        with v4:
-            rec_rbs = st.text_input("RBS (mg/dL)", placeholder="110")
+    v1, v2, v3, v4 = st.columns(4)
+    with v1:
+        rec_bp = st.text_input("BP (mmHg)", placeholder="120/80", key=f"rec_bp_v{_rec_fver}")
+    with v2:
+        rec_temp = st.text_input("Temp (°F)", placeholder="98.6", key=f"rec_tmp_v{_rec_fver}")
+    with v3:
+        rec_pulse = st.text_input("Pulse / SpO2", placeholder="78 / 99%", key=f"rec_pls_v{_rec_fver}")
+    with v4:
+        rec_rbs = st.text_input("RBS (mg/dL)", placeholder="110", key=f"rec_rbs_v{_rec_fver}")
 
-        fwd_clicked = st.form_submit_button("➡️ Dr Forward", type="primary", use_container_width=True)
+    btn_c1, btn_c2 = st.columns([3.2, 1.5])
+    with btn_c1:
+        fwd_clicked = st.button("➡️ Dr Forward", type="primary", use_container_width=True, key="rec_dr_fwd_main_btn")
+    with btn_c2:
+        fresh_print_clicked = st.button("🖨️ Print OP Slip", use_container_width=True, key="rec_fresh_print_btn")
+
+    if fresh_print_clicked:
+        p_clean_pr = rec_name.strip()
+        if not p_clean_pr:
+            st.warning("Enter Patient Name above to print Fresh OP Slip.")
+        else:
+            st.session_state["_rec_fresh_print_rx"] = {
+                "patient_name": p_clean_pr,
+                "age": rec_age.strip(),
+                "gender": rec_gender,
+                "date": today_s,
+                "token_no": next_preview_tok,
+                "bp": rec_bp.strip(),
+                "temp": rec_temp.strip(),
+                "pulse_spo2": rec_pulse.strip(),
+                "rbs": rec_rbs.strip(),
+                "medicines_json": [],
+                "advice_notes": "",
+            }
 
     if fwd_clicked:
         p_clean = rec_name.strip()
         if not p_clean:
             st.warning("Please enter Patient Name.")
         else:
-            # Anti-duplicate guard against double-clicks within 6 seconds
             dedup_sig = hashlib.md5(f"{today_s}|{p_clean.lower()}|{rec_age.strip()}|{rec_bp.strip()}".encode()).hexdigest()
             now_ts = datetime.now().timestamp()
             last_sig = st.session_state.get("_rec_last_sig", "")
@@ -842,8 +862,28 @@ if STATION_MODE == "reception":
                 st.session_state["_rec_last_sig"] = dedup_sig
                 st.session_state["_rec_last_ts"] = now_ts
                 assigned_tok = _next_token_for_date(all_rx, today_s)
-                with st.spinner("Forwarding to Doctor..."):
-                    res = _sync_post_backend({
+                new_item = {
+                    "entry_id": f"RX-{today_s.replace('-', '')}-{assigned_tok}",
+                    "token_no": assigned_tok,
+                    "date": today_s,
+                    "patient_name": p_clean,
+                    "age": rec_age.strip(),
+                    "gender": rec_gender,
+                    "bp": rec_bp.strip(),
+                    "temp": rec_temp.strip(),
+                    "pulse_spo2": rec_pulse.strip(),
+                    "rbs": rec_rbs.strip(),
+                    "doctor_name": rec_doc.strip() or DEFAULT_DOCTOR_NAME,
+                    "status": "WAITING_DOCTOR",
+                }
+                st.session_state["rec_local_rx"] = all_rx + [new_item]
+                st.session_state["_rec_fresh_print_rx"] = new_item
+                st.session_state["_rec_last_fwd_msg"] = f"✅ Forwarded to Doctor! Token #{assigned_tok} — {p_clean}"
+                st.session_state["_rec_form_ver"] = _rec_fver + 1
+                _fetch_remote_sheet_data.clear()
+                threading.Thread(
+                    target=_sync_post_backend,
+                    args=({
                         "action": "reception_forward_patient",
                         "date": today_s,
                         "token_no": assigned_tok,
@@ -856,29 +896,22 @@ if STATION_MODE == "reception":
                         "pulse_spo2": rec_pulse.strip(),
                         "rbs": rec_rbs.strip(),
                         "actor_name": _r_user,
-                    })
-                if res.get("status") == "success":
-                    final_tok = res.get("token_no") or assigned_tok
-                    new_item = {
-                        "entry_id": res.get("entry_id", f"RX-{today_s.replace('-', '')}-{final_tok}"),
-                        "token_no": final_tok,
-                        "date": today_s,
-                        "patient_name": p_clean,
-                        "age": rec_age.strip(),
-                        "gender": rec_gender,
-                        "bp": rec_bp.strip(),
-                        "temp": rec_temp.strip(),
-                        "pulse_spo2": rec_pulse.strip(),
-                        "rbs": rec_rbs.strip(),
-                        "doctor_name": rec_doc.strip() or DEFAULT_DOCTOR_NAME,
-                        "status": "WAITING_DOCTOR",
-                    }
-                    st.session_state["rec_local_rx"] = all_rx + [new_item]
-                    st.session_state["_rec_last_fwd_msg"] = f"✅ Forwarded to Doctor! Token #{final_tok} — {p_clean}"
-                    _fetch_remote_sheet_data.clear()
+                    },),
+                    daemon=True,
+                ).start()
+                st.rerun()
+
+    if st.session_state.get("_rec_fresh_print_rx"):
+        with st.container(border=True):
+            fp_h1, fp_h2 = st.columns([4.5, 1.0])
+            with fp_h1:
+                _fp_obj = st.session_state["_rec_fresh_print_rx"]
+                st.markdown(f"#### 🖨️ Fresh OP Slip Preview — Token #{_fp_obj.get('token_no')} ({_fp_obj.get('patient_name')})")
+            with fp_h2:
+                if st.button("✖ Close", key="close_rec_fresh_print", use_container_width=True):
+                    st.session_state["_rec_fresh_print_rx"] = None
                     st.rerun()
-                else:
-                    st.error(f"Failed: {res.get('message')}")
+            render_letterhead_prescription_print(st.session_state["_rec_fresh_print_rx"])
 
     # Today's OP Queue with Clear Live Status (NO RX ID column)
     def _friendly_status(st_raw: str) -> str:
@@ -911,32 +944,27 @@ if STATION_MODE == "reception":
     else:
         st.info("No OP patients registered today yet. First patient will be Token #1.")
 
-    # Always-visible Print Option in Reception (Today's Queue + Recent Patients)
-    rec_printable = list(reversed(today_q)) if today_q else list(reversed(all_rx[-25:]))
-    with st.container(border=True):
-        st.markdown("#### 🖨️ Print OP Slip / Prescription (Reception)")
-        if rec_printable:
+    # Today's Registered OP Reprint (Only Today's Patients — never old dates)
+    if today_q:
+        rec_printable = list(reversed(today_q))
+        with st.expander("🖨️ Reprint Today's Registered OP Slip", expanded=False):
             rec_print_opts = [
-                f"{r.get('date', '')} | Token #{r.get('token_no', '')} — {r.get('patient_name', '')} ({_friendly_status(r.get('status', ''))})"
+                f"Token #{r.get('token_no', '')} — {r.get('patient_name', '')} ({_friendly_status(r.get('status', ''))})"
                 for r in rec_printable
             ]
             rp1, rp2 = st.columns([3.8, 1.5])
             with rp1:
                 rec_sel_print_idx = st.selectbox(
-                    "Select Patient to Print",
+                    "Select Today's Patient",
                     range(len(rec_print_opts)),
                     format_func=lambda i: rec_print_opts[i],
                     key="rec_print_sel",
                     label_visibility="collapsed",
                 )
             with rp2:
-                if st.button("🖨️ Print Slip / Rx", key="rec_print_toggle_btn", type="primary", use_container_width=True):
-                    st.session_state["rec_show_print"] = not bool(st.session_state.get("rec_show_print", False))
+                if st.button("🖨️ Print Selected", key="rec_print_toggle_btn", use_container_width=True):
+                    st.session_state["_rec_fresh_print_rx"] = rec_printable[rec_sel_print_idx]
                     st.rerun()
-            if st.session_state.get("rec_show_print", False):
-                render_letterhead_prescription_print(rec_printable[rec_sel_print_idx])
-        else:
-            st.caption("Register a patient above to print their OP slip or prescription.")
 
     # 1-Month OP History (Date-Wise) in Reception
     with st.expander("📅 1-Month OP History (Last 30 Days)", expanded=False):
@@ -1068,7 +1096,7 @@ if STATION_MODE == "doctor":
             pt_rbs = st.text_input("RBS", value=str(selected_rx.get("rbs", "")) if selected_rx else "", placeholder="110", key=f"dr_rbs_{rx_key}")
         st.markdown('</div>', unsafe_allow_html=True)
 
-        left_rx_col, right_adv_col = st.columns([2.45, 0.75])
+        left_rx_col, right_adv_col = st.columns([3.15, 0.65])
         with left_rx_col:
             st.markdown("#### ℞ Medicines & Injections")
             st.caption("For Injections: type **Inj ...** in Medicine Name & choose **STAT / IM / IV / BD** in Dosage.")
@@ -1140,56 +1168,32 @@ if STATION_MODE == "doctor":
                                 "food": str(row.get("Timing", "") or "").strip(),
                             })
                     tok_for_rx = selected_rx.get("token_no") if selected_rx else _next_token_for_date(all_rx, today_s)
-                    with st.spinner("Forwarding to Pharmacy..."):
-                        res = _sync_post_backend({
-                            "action": "doctor_forward_pharmacy",
-                            "entry_id": str(selected_rx.get("entry_id", "")) if selected_rx else "",
-                            "token_no": tok_for_rx,
-                            "date": str(selected_rx.get("date", today_s)) if selected_rx else today_s,
-                            "patient_name": pt_name.strip(),
-                            "age": pt_age.strip(),
-                            "gender": pt_gender,
-                            "bp": pt_bp.strip(),
-                            "temp": pt_temp.strip(),
-                            "pulse_spo2": pt_pulse.strip(),
-                            "rbs": pt_rbs.strip(),
-                            "doctor_name": dr_name_val.strip() or DEFAULT_DOCTOR_NAME,
-                            "medicines_json": clean_meds,
-                            "advice_notes": advice_notes.strip(),
-                            "dr_fee": float(dr_fee_box),
-                            "actor_name": dr_name_val.strip() or "Doctor",
-                        })
-                    if res.get("status") == "success":
-                        if med_df_key in st.session_state:
-                            del st.session_state[med_df_key]
-                        # Update local state immediately so queue disappears & forwarded list updates
-                        updated_local = []
-                        matched_existing = False
-                        for item in all_rx:
-                            if selected_rx and str(item.get("entry_id", "")) == str(selected_rx.get("entry_id", "")):
-                                item_copy = dict(item)
-                                item_copy.update({
-                                    "patient_name": pt_name.strip(),
-                                    "age": pt_age.strip(),
-                                    "gender": pt_gender,
-                                    "bp": pt_bp.strip(),
-                                    "temp": pt_temp.strip(),
-                                    "pulse_spo2": pt_pulse.strip(),
-                                    "rbs": pt_rbs.strip(),
-                                    "medicines_json": clean_meds,
-                                    "advice_notes": advice_notes.strip(),
-                                    "dr_fee": float(dr_fee_box),
-                                    "status": "READY_FOR_PHARMACY",
-                                })
-                                updated_local.append(item_copy)
-                                matched_existing = True
-                            else:
-                                updated_local.append(item)
-                        if not matched_existing:
-                            updated_local.append({
-                                "entry_id": res.get("entry_id", ""),
-                                "token_no": res.get("token_no") or tok_for_rx,
-                                "date": today_s,
+                    dr_payload = {
+                        "action": "doctor_forward_pharmacy",
+                        "entry_id": str(selected_rx.get("entry_id", "")) if selected_rx else "",
+                        "token_no": tok_for_rx,
+                        "date": str(selected_rx.get("date", today_s)) if selected_rx else today_s,
+                        "patient_name": pt_name.strip(),
+                        "age": pt_age.strip(),
+                        "gender": pt_gender,
+                        "bp": pt_bp.strip(),
+                        "temp": pt_temp.strip(),
+                        "pulse_spo2": pt_pulse.strip(),
+                        "rbs": pt_rbs.strip(),
+                        "doctor_name": dr_name_val.strip() or DEFAULT_DOCTOR_NAME,
+                        "medicines_json": clean_meds,
+                        "advice_notes": advice_notes.strip(),
+                        "dr_fee": float(dr_fee_box),
+                        "actor_name": dr_name_val.strip() or "Doctor",
+                    }
+                    if med_df_key in st.session_state:
+                        del st.session_state[med_df_key]
+                    updated_local = []
+                    matched_existing = False
+                    for item in all_rx:
+                        if selected_rx and str(item.get("entry_id", "")) == str(selected_rx.get("entry_id", "")):
+                            item_copy = dict(item)
+                            item_copy.update({
                                 "patient_name": pt_name.strip(),
                                 "age": pt_age.strip(),
                                 "gender": pt_gender,
@@ -1202,12 +1206,32 @@ if STATION_MODE == "doctor":
                                 "dr_fee": float(dr_fee_box),
                                 "status": "READY_FOR_PHARMACY",
                             })
-                        st.session_state["dr_local_rx"] = updated_local
-                        st.session_state["_dr_last_fwd_msg"] = f"✅ Forwarded to Pharmacy! Token #{tok_for_rx} — {pt_name.strip()} (Dr Fee: ₹{int(dr_fee_box)})"
-                        _fetch_remote_sheet_data.clear()
-                        st.rerun()
-                    else:
-                        st.error(f"Error: {res.get('message')}")
+                            updated_local.append(item_copy)
+                            matched_existing = True
+                        else:
+                            updated_local.append(item)
+                    if not matched_existing:
+                        updated_local.append({
+                            "entry_id": f"RX-{today_s.replace('-', '')}-{tok_for_rx}",
+                            "token_no": tok_for_rx,
+                            "date": today_s,
+                            "patient_name": pt_name.strip(),
+                            "age": pt_age.strip(),
+                            "gender": pt_gender,
+                            "bp": pt_bp.strip(),
+                            "temp": pt_temp.strip(),
+                            "pulse_spo2": pt_pulse.strip(),
+                            "rbs": pt_rbs.strip(),
+                            "medicines_json": clean_meds,
+                            "advice_notes": advice_notes.strip(),
+                            "dr_fee": float(dr_fee_box),
+                            "status": "READY_FOR_PHARMACY",
+                        })
+                    st.session_state["dr_local_rx"] = updated_local
+                    st.session_state["_dr_last_fwd_msg"] = f"✅ Forwarded to Pharmacy! Token #{tok_for_rx} — {pt_name.strip()} (Dr Fee: ₹{int(dr_fee_box)})"
+                    _fetch_remote_sheet_data.clear()
+                    threading.Thread(target=_sync_post_backend, args=(dr_payload,), daemon=True).start()
+                    st.rerun()
 
         if st.session_state.get(f"dr_live_print_open_{rx_key}", False):
             live_meds = []
@@ -2835,6 +2859,7 @@ elif selected_tab == "4. Reports & Audit":
         "Cash": [tot_dr_c, tot_op_c, tot_exp_c],
         "PhonePe": [tot_dr_p, tot_op_p, 0.0],
     })
+    import plotly.express as px
     fig = px.bar(chart_df, x="Section", y=["Cash", "PhonePe"], barmode="group", title=f"{sel_month} — Cash vs PhonePe")
     st.plotly_chart(fig, use_container_width=True)
 
