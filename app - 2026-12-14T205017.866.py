@@ -30,12 +30,13 @@ _LOGO_CANDIDATES = [
     "logo.png", "logo.jpg", "logo.jpeg", "logo.webp",
 ]
 
-@st.cache_resource(show_spinner=False)
 def _load_favicon():
     for _logo_file in _LOGO_CANDIDATES:
         if os.path.exists(_logo_file):
             try:
-                return Image.open(_logo_file)
+                with Image.open(_logo_file) as img:
+                    img.load()
+                    return img.copy()
             except Exception:
                 pass
     return "🏥"
@@ -404,6 +405,8 @@ _DEFAULT_STAFF_PIN_MAP = {
     "eswara rao": "2222",
     "hemachandra": "3333",
     "dinesh": "4444",
+    "sharon": "5555",
+    "venkatalakshmi": "6666",
     "reception": "5555",
     "staff 1": "2222",
     "staff 2": "3333",
@@ -504,7 +507,10 @@ def render_login_gate(station_label: str = "Pharmacy & Counter", allow_doctor_mo
             st.markdown(f"### {station_label} — Login")
             st.caption("Authorized Staff & Doctor/Owner access only.")
 
-            if allow_doctor_mode:
+            RECEPTION_STAFF_NAMES = ["Eswara Rao", "Sharon", "Venkatalakshmi"]
+            if STATION_MODE == "doctor":
+                role_opts = ["Doctor / Owner"]
+            elif allow_doctor_mode:
                 role_opts = ["Doctor / Owner", "Staff"]
             else:
                 role_opts = ["Staff", "Owner"]
@@ -514,10 +520,10 @@ def render_login_gate(station_label: str = "Pharmacy & Counter", allow_doctor_mo
             placeholder_name = "-- Select Name --"
             if is_owner_role:
                 name_options = [OWNER_NAME]
+            elif STATION_MODE == "reception":
+                name_options = [placeholder_name] + RECEPTION_STAFF_NAMES
             else:
                 base_names = list(STAFF_NAMES)
-                if STATION_MODE == "reception" and "Reception" not in base_names:
-                    base_names = ["Reception"] + base_names
                 name_options = [placeholder_name] + [n for n in base_names if n != placeholder_name]
 
             with st.form(f"login_gate_form_{STATION_MODE}", clear_on_submit=False):
@@ -684,8 +690,8 @@ def render_letterhead_prescription_print(rx: dict):
             display: flex; min-height: 220px; border-top: 1.5px solid #0f172a;
             border-bottom: 1.5px solid #0f172a; padding-top: 8px; padding-bottom: 8px;
         }}
-        .left-rx {{ width: 66%; padding-right: 12px; }}
-        .right-adv {{ width: 34%; border-left: 2px solid #0f172a; padding-left: 12px; }}
+        .left-rx {{ width: 74%; padding-right: 12px; }}
+        .right-adv {{ width: 26%; border-left: 2px solid #0f172a; padding-left: 12px; }}
         table {{ width: 100%; border-collapse: collapse; font-size: 13.5px; }}
         th {{ text-align: left; border-bottom: 1.5px solid #0f172a; padding: 5px 4px; font-size: 12.5px; }}
         .ftr {{ margin-top: 18px; display: flex; justify-content: flex-end; font-size: 13px; }}
@@ -735,7 +741,7 @@ def render_letterhead_prescription_print(rx: dict):
                     </table>
                 </div>
                 <div class="right-adv">
-                    <div style="font-size:14px; font-weight:800; margin-bottom:6px; text-decoration:underline;">Advice / Notes</div>
+                    <div style="font-size:14px; font-weight:800; margin-bottom:6px; text-decoration:underline;">Advice</div>
                     <div style="font-size:13px; line-height:1.45;">{advice_html}</div>
                 </div>
             </div>
@@ -898,6 +904,28 @@ if STATION_MODE == "reception":
                 "Status": _friendly_status(r.get("status", "")),
             })
         st.dataframe(pd.DataFrame(q_rows), use_container_width=True, hide_index=True)
+
+        # Print Option in Reception (for OP Slip / Prescription if Pharmacy is unavailable)
+        rec_rev_list = list(reversed(today_q))
+        rec_print_opts = [
+            f"Token #{r.get('token_no', '')} — {r.get('patient_name', '')} ({_friendly_status(r.get('status', ''))})"
+            for r in rec_rev_list
+        ]
+        rp1, rp2 = st.columns([3.8, 1.5])
+        with rp1:
+            rec_sel_print_idx = st.selectbox(
+                "Select Patient to Print",
+                range(len(rec_print_opts)),
+                format_func=lambda i: rec_print_opts[i],
+                key="rec_print_sel",
+                label_visibility="collapsed",
+            )
+        with rp2:
+            if st.button("🖨️ Print Slip / Rx", key="rec_print_toggle_btn", use_container_width=True):
+                st.session_state["rec_show_print"] = not bool(st.session_state.get("rec_show_print", False))
+                st.rerun()
+        if st.session_state.get("rec_show_print", False):
+            render_letterhead_prescription_print(rec_rev_list[rec_sel_print_idx])
     else:
         st.info("No OP patients registered today yet. First patient will be Token #1.")
 
@@ -1031,7 +1059,7 @@ if STATION_MODE == "doctor":
             pt_rbs = st.text_input("RBS", value=str(selected_rx.get("rbs", "")) if selected_rx else "", placeholder="110", key=f"dr_rbs_{rx_key}")
         st.markdown('</div>', unsafe_allow_html=True)
 
-        left_rx_col, right_adv_col = st.columns([1.95, 1.0])
+        left_rx_col, right_adv_col = st.columns([2.45, 0.75])
         with left_rx_col:
             st.markdown("#### ℞ Medicines & Injections")
             st.caption("For Injections: type **Inj ...** in Medicine Name & choose **STAT / IM / IV / BD** in Dosage.")
@@ -1067,9 +1095,9 @@ if STATION_MODE == "doctor":
 
         with right_adv_col:
             st.markdown('<div class="rx-vertical-split">', unsafe_allow_html=True)
-            st.markdown("#### 📝 Advice / Notes")
+            st.markdown("#### 📝 Advice")
             advice_notes = st.text_area(
-                "Advice / Notes",
+                "Advice",
                 height=135,
                 placeholder="• Drink plenty of water\n• Avoid spicy/oily food\n• Review after 5 days",
                 key=f"dr_adv_{rx_key}",
@@ -1189,6 +1217,28 @@ if STATION_MODE == "doctor":
             })
         st.dataframe(pd.DataFrame(f_rows), use_container_width=True, hide_index=True)
 
+        # Print Option in Doctor Desk (useful when Pharmacy staff is on leave / absent)
+        dr_rev_fwd = list(reversed(fwd_today_list))
+        dr_print_opts = [
+            f"Token #{r.get('token_no', '')} — {r.get('patient_name', '')} ({r.get('age', '')}/{r.get('gender', '')})"
+            for r in dr_rev_fwd
+        ]
+        dp1, dp2 = st.columns([3.8, 1.5])
+        with dp1:
+            dr_sel_print_idx = st.selectbox(
+                "Select Prescription to Print",
+                range(len(dr_print_opts)),
+                format_func=lambda i: dr_print_opts[i],
+                key="dr_print_sel",
+                label_visibility="collapsed",
+            )
+        with dp2:
+            if st.button("🖨️ Print Prescription", key="dr_print_toggle_btn", use_container_width=True):
+                st.session_state["dr_show_print"] = not bool(st.session_state.get("dr_show_print", False))
+                st.rerun()
+        if st.session_state.get("dr_show_print", False):
+            render_letterhead_prescription_print(dr_rev_fwd[dr_sel_print_idx])
+
     # 1-Month Consultation History in Doctor Desk
     with st.expander("📅 1-Month Consultation History (Last 30 Days)", expanded=False):
         one_m_ago_d = today_ist() - timedelta(days=30)
@@ -1249,7 +1299,7 @@ def _build_day_closing_grand_total_row(sheet_name: str, df_sheet: pd.DataFrame, 
     row["date"] = str(target_date_str).strip()
     for sc in SHEET_SUM_COLS.get(sheet_name, []):
         if sc in day_df.columns:
-            row[sc] = round(float(pd.to_numeric(day_df[sc], errors="coerce").fillna(0.0).sum()), 2)
+            row[sc] = round(float(day_df[sc].apply(_parse_sheet_num).sum()), 2)
     return row
 
 def _bg_post_worker(url: str, payload: dict):
@@ -1414,10 +1464,36 @@ def safe_df(data_list, expected_cols):
     non_empty_mask = df.apply(lambda r: any(str(r[c]).strip() not in ("", "None", "nan") for c in df.columns), axis=1)
     return df[non_empty_mask].reset_index(drop=True)
 
+def _parse_sheet_num(val) -> float:
+    if val is None:
+        return 0.0
+    if isinstance(val, (int, float)):
+        return 0.0 if pd.isna(val) else float(val)
+    s = str(val).replace(",", "").strip()
+    if not s or s.lower() in ("none", "nan", "null"):
+        return 0.0
+    try:
+        return float(s)
+    except ValueError:
+        pass
+    # Recover numbers accidentally formatted as Date/Time in Google Sheets (e.g. 250 -> 9/6/1900, 500 -> 12:00:00)
+    if s in ("12:00:00", "12:00:00 PM") or "1899-12-30T12:00" in s:
+        return 500.0
+    for fmt in ("%m/%d/%Y", "%d/%m/%Y", "%Y-%m-%d"):
+        try:
+            dt_obj = datetime.strptime(s[:10], fmt).date()
+            base_1899 = date(1899, 12, 30)
+            diff_days = (dt_obj - base_1899).days
+            if 0 < diff_days < 100000:
+                return float(diff_days)
+        except Exception:
+            pass
+    return 0.0
+
 def to_num(df, cols):
     for c in cols:
         if c in df.columns:
-            df[c] = pd.to_numeric(df[c].astype(str).str.replace(",", "").str.strip(), errors="coerce").fillna(0.0)
+            df[c] = df[c].apply(_parse_sheet_num)
     return df
 
 def _extract_year_and_seq(raw_id: str, fallback_date_str: str = ""):
@@ -1548,11 +1624,11 @@ def _build_unified_clean_table(disp_df: pd.DataFrame, tab_key: str, id_col: str)
             dt = format_ddmmyyyy(r.get("date", ""))
             stf = str(r.get("staff_name", ""))
             pat = str(r.get("patient_name", ""))
-            drc = float(pd.to_numeric(r.get("dr_cash", 0), errors="coerce") or 0.0)
-            drp = float(pd.to_numeric(r.get("dr_phonepe", 0), errors="coerce") or 0.0)
-            medc = float(pd.to_numeric(r.get("med_cash", 0), errors="coerce") or 0.0)
-            medp = float(pd.to_numeric(r.get("med_phonepe", 0), errors="coerce") or 0.0)
-            gt = float(pd.to_numeric(r.get("grand_total", 0), errors="coerce") or (drc + drp + medc + medp))
+            drc = _parse_sheet_num(r.get("dr_cash", 0))
+            drp = _parse_sheet_num(r.get("dr_phonepe", 0))
+            medc = _parse_sheet_num(r.get("med_cash", 0))
+            medp = _parse_sheet_num(r.get("med_phonepe", 0))
+            gt = (_parse_sheet_num(r.get("grand_total", 0)) or (drc + drp + medc + medp))
             s_dr_c += drc
             s_dr_p += drp
             s_med_c += medc
