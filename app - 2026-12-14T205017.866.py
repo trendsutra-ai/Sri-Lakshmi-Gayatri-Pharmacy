@@ -400,9 +400,12 @@ st.markdown(f"""
 APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "").strip()
 _raw_staff_names = st.secrets.get("STAFF_NAMES", ["Eswara Rao", "Hemachandra", "Dinesh"])
 STAFF_NAMES = [str(s).strip() for s in _raw_staff_names if str(s).strip()]
+if not any(n.lower() in ("eswara rao", "eswar rao") for n in STAFF_NAMES):
+    STAFF_NAMES.insert(0, "Eswara Rao")
 
 _DEFAULT_STAFF_PIN_MAP = {
     "eswara rao": "2222",
+    "eswar rao": "2222",
     "hemachandra": "3333",
     "dinesh": "4444",
     "sharon": "5555",
@@ -905,29 +908,35 @@ if STATION_MODE == "reception":
             })
         st.dataframe(pd.DataFrame(q_rows), use_container_width=True, hide_index=True)
 
-        # Print Option in Reception (for OP Slip / Prescription if Pharmacy is unavailable)
-        rec_rev_list = list(reversed(today_q))
-        rec_print_opts = [
-            f"Token #{r.get('token_no', '')} — {r.get('patient_name', '')} ({_friendly_status(r.get('status', ''))})"
-            for r in rec_rev_list
-        ]
-        rp1, rp2 = st.columns([3.8, 1.5])
-        with rp1:
-            rec_sel_print_idx = st.selectbox(
-                "Select Patient to Print",
-                range(len(rec_print_opts)),
-                format_func=lambda i: rec_print_opts[i],
-                key="rec_print_sel",
-                label_visibility="collapsed",
-            )
-        with rp2:
-            if st.button("🖨️ Print Slip / Rx", key="rec_print_toggle_btn", use_container_width=True):
-                st.session_state["rec_show_print"] = not bool(st.session_state.get("rec_show_print", False))
-                st.rerun()
-        if st.session_state.get("rec_show_print", False):
-            render_letterhead_prescription_print(rec_rev_list[rec_sel_print_idx])
     else:
         st.info("No OP patients registered today yet. First patient will be Token #1.")
+
+    # Always-visible Print Option in Reception (Today's Queue + Recent Patients)
+    rec_printable = list(reversed(today_q)) if today_q else list(reversed(all_rx[-25:]))
+    with st.container(border=True):
+        st.markdown("#### 🖨️ Print OP Slip / Prescription (Reception)")
+        if rec_printable:
+            rec_print_opts = [
+                f"{r.get('date', '')} | Token #{r.get('token_no', '')} — {r.get('patient_name', '')} ({_friendly_status(r.get('status', ''))})"
+                for r in rec_printable
+            ]
+            rp1, rp2 = st.columns([3.8, 1.5])
+            with rp1:
+                rec_sel_print_idx = st.selectbox(
+                    "Select Patient to Print",
+                    range(len(rec_print_opts)),
+                    format_func=lambda i: rec_print_opts[i],
+                    key="rec_print_sel",
+                    label_visibility="collapsed",
+                )
+            with rp2:
+                if st.button("🖨️ Print Slip / Rx", key="rec_print_toggle_btn", type="primary", use_container_width=True):
+                    st.session_state["rec_show_print"] = not bool(st.session_state.get("rec_show_print", False))
+                    st.rerun()
+            if st.session_state.get("rec_show_print", False):
+                render_letterhead_prescription_print(rec_printable[rec_sel_print_idx])
+        else:
+            st.caption("Register a patient above to print their OP slip or prescription.")
 
     # 1-Month OP History (Date-Wise) in Reception
     with st.expander("📅 1-Month OP History (Last 30 Days)", expanded=False):
@@ -1106,12 +1115,16 @@ if STATION_MODE == "doctor":
             st.markdown('</div>', unsafe_allow_html=True)
 
         st.markdown("<hr style='margin:6px 0 8px 0;opacity:0.25;'>", unsafe_allow_html=True)
-        fc1, fc2, fc3 = st.columns([1.2, 2.3, 1.5])
+        fc1, fc2, fc3, fc4 = st.columns([1.1, 1.8, 1.25, 1.45])
         with fc1:
             dr_fee_box = st.number_input("Dr Fees (₹)", min_value=0, step=50, value=250, key=f"dr_fee_box_{rx_key}")
         with fc2:
-            st.caption("Sends Rx to Pharmacy (Dr Fee stays hidden on letterhead print).")
+            st.caption("Dr Fee stays hidden on letterhead print.")
         with fc3:
+            if st.button("🖨️ Print Rx", use_container_width=True, key=f"dr_live_print_btn_{rx_key}"):
+                st.session_state[f"dr_live_print_open_{rx_key}"] = not bool(st.session_state.get(f"dr_live_print_open_{rx_key}", False))
+                st.rerun()
+        with fc4:
             if st.button("💊 Forward to Pharmacy", type="primary", use_container_width=True, key=f"dr_fwd_btn_{rx_key}"):
                 if not pt_name.strip():
                     st.warning("Please enter Patient Name.")
@@ -1195,6 +1208,32 @@ if STATION_MODE == "doctor":
                         st.rerun()
                     else:
                         st.error(f"Error: {res.get('message')}")
+
+        if st.session_state.get(f"dr_live_print_open_{rx_key}", False):
+            live_meds = []
+            for _, row in edited_meds.iterrows():
+                m_nm = str(row.get("Medicine / Inj Name", "") or "").strip()
+                if m_nm:
+                    live_meds.append({
+                        "name": m_nm,
+                        "dosage": str(row.get("Dosage", "") or "").strip(),
+                        "days": str(row.get("Days", "") or "").strip(),
+                        "food": str(row.get("Timing", "") or "").strip(),
+                    })
+            live_tok = selected_rx.get("token_no") if selected_rx else (int(st.session_state.get(f"_local_max_tok_{today_s}", 0)) + 1)
+            render_letterhead_prescription_print({
+                "patient_name": pt_name.strip() or "Patient",
+                "age": pt_age.strip(),
+                "gender": pt_gender,
+                "date": str(selected_rx.get("date", today_s)) if selected_rx else today_s,
+                "token_no": live_tok,
+                "bp": pt_bp.strip(),
+                "temp": pt_temp.strip(),
+                "pulse_spo2": pt_pulse.strip(),
+                "rbs": pt_rbs.strip(),
+                "medicines_json": live_meds,
+                "advice_notes": advice_notes.strip(),
+            })
 
     # Today's Forwarded to Pharmacy List (Clear Confirmation for Doctor — NO RX ID)
     fwd_today_list = [
