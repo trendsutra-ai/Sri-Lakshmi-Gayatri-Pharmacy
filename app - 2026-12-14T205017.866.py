@@ -394,7 +394,7 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # -----------------------------------------------------------------------------
-# 4. SECRETS, AUTH & FAST SHARED HTTP CONNECTION POOL (v4.0.4)
+# 4. SECRETS, AUTH & FAST SHARED HTTP CONNECTION POOL (v4.0.4.6)
 # -----------------------------------------------------------------------------
 APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "").strip()
 _raw_staff_names = st.secrets.get("STAFF_NAMES", ["Eswara Rao", "Hemachandra", "Dinesh"])
@@ -477,7 +477,7 @@ def _sync_post_backend(payload: dict) -> dict:
         return {"status": "error", "message": str(e)}
 
 # -----------------------------------------------------------------------------
-# 5. AUTHENTICATION HELPERS & STATION LOGIN GATE (Reception, Doctor & Pharmacy)
+# 5. AUTHENTICATION HELPERS & STATION LOGIN GATE
 # -----------------------------------------------------------------------------
 def _get_effective_owner_pin() -> str:
     override_pin = str(st.session_state.get("runtime_owner_pin", "") or "").strip()
@@ -591,7 +591,7 @@ def render_login_gate(station_label: str = "Pharmacy & Counter", allow_doctor_mo
     st.stop()
 
 # -----------------------------------------------------------------------------
-# 6. DATE-BASED TOKEN HELPER (Resets to Token #1 Automatically on Every New Date)
+# 6. DATE-BASED TOKEN & VITALS FORMATTING HELPERS
 # -----------------------------------------------------------------------------
 def _next_token_for_date(rx_list: list, target_date_str: str) -> int:
     max_tok = 0
@@ -635,8 +635,30 @@ def _format_rx_summary_text(raw_meds) -> str:
             parts.append(item)
     return ", ".join(parts) if parts else "—"
 
+def _fmt_vital_with_unit(val, unit: str) -> str:
+    v = str(val or "").strip()
+    if not v or v == "-":
+        return "-"
+    if unit.lower() in v.lower():
+        return v
+    return f"{v} {unit}"
+
+def _build_mobile_responsive_table(headers: list, rows: list) -> str:
+    th_str = "".join(f"<th>{html.escape(str(h))}</th>" for h in headers)
+    tr_list = []
+    for r in rows:
+        tds = "".join(f"<td>{html.escape(str(r.get(h, '')))}</td>" for h in headers)
+        tr_list.append(f"<tr>{tds}</tr>")
+    return (
+        "<div class='slgm-tbl-scroll'>"
+        "<table class='slgm-clean-table'>"
+        f"<thead><tr>{th_str}</tr></thead>"
+        f"<tbody>{''.join(tr_list)}</tbody>"
+        "</table></div>"
+    )
+
 # -----------------------------------------------------------------------------
-# 7. PRINTABLE PRESCRIPTION SLIP (Letterhead Ready — NO RX ID & NO Dr Fee)
+# 7. PRINTABLE PRESCRIPTION SLIP (Letterhead Ready — Exact Vitals Units)
 # -----------------------------------------------------------------------------
 def render_letterhead_prescription_print(rx: dict):
     meds = _parse_medicines_list(rx.get("medicines_json", "[]"))
@@ -666,10 +688,11 @@ def render_letterhead_prescription_print(rx: dict):
     p_gender = html.escape(str(rx.get("gender", "")))
     p_date = html.escape(str(rx.get("date", "")))
     p_token = html.escape(str(rx.get("token_no", "")))
-    bp = html.escape(str(rx.get("bp", "") or "-"))
-    temp = html.escape(str(rx.get("temp", "") or "-"))
-    pulse = html.escape(str(rx.get("pulse_spo2", "") or "-"))
-    rbs = html.escape(str(rx.get("rbs", "") or "-"))
+
+    bp_disp = html.escape(_fmt_vital_with_unit(rx.get("bp", ""), "mmHg"))
+    temp_disp = html.escape(_fmt_vital_with_unit(rx.get("temp", ""), "°F"))
+    pulse_disp = html.escape(str(rx.get("pulse_spo2", "") or "-").strip() or "-")
+    rbs_disp = html.escape(_fmt_vital_with_unit(rx.get("rbs", ""), "mg/dL"))
 
     slip_html = f"""
     <!DOCTYPE html>
@@ -696,7 +719,6 @@ def render_letterhead_prescription_print(rx: dict):
         .right-adv {{ width: 19%; border-left: 2px solid #0f172a; padding-left: 10px; }}
         table {{ width: 100%; border-collapse: collapse; font-size: 13.5px; }}
         th {{ text-align: left; border-bottom: 1.5px solid #0f172a; padding: 5px 4px; font-size: 12.5px; }}
-        .ftr {{ margin-top: 18px; display: flex; justify-content: flex-end; font-size: 13px; }}
         .print-btn {{
             background: #0f766e; color: #ffffff; border: none; padding: 8px 16px;
             font-size: 14px; font-weight: bold; border-radius: 8px; cursor: pointer; margin-bottom: 8px;
@@ -719,10 +741,10 @@ def render_letterhead_prescription_print(rx: dict):
             </div>
             <div class="vitals">
                 <strong>Vitals:</strong> &nbsp;
-                BP: <strong>{bp}</strong> &nbsp;&bull;&nbsp;
-                Temp: <strong>{temp}</strong> &nbsp;&bull;&nbsp;
-                Pulse / SpO2: <strong>{pulse}</strong> &nbsp;&bull;&nbsp;
-                RBS: <strong>{rbs}</strong>
+                BP: <strong>{bp_disp}</strong> &nbsp;&bull;&nbsp;
+                Temp: <strong>{temp_disp}</strong> &nbsp;&bull;&nbsp;
+                Pulse / SpO2: <strong>{pulse_disp}</strong> &nbsp;&bull;&nbsp;
+                RBS: <strong>{rbs_disp}</strong>
             </div>
             <div class="split">
                 <div class="left-rx">
@@ -747,7 +769,6 @@ def render_letterhead_prescription_print(rx: dict):
                     <div style="font-size:13px; line-height:1.45;">{advice_html}</div>
                 </div>
             </div>
-
         </div>
     </body>
     </html>
@@ -781,6 +802,9 @@ if STATION_MODE == "reception":
     with ru2:
         if st.button("🔄 Refresh", key="rec_ref_btn", use_container_width=True):
             st.session_state["_remote_epoch"] = remote_epoch + 1
+            st.session_state["_rec_form_ver"] = int(st.session_state.get("_rec_form_ver", 0)) + 1
+            st.session_state["_rec_fresh_print_rx"] = None
+            st.session_state["_rec_edit_target_id"] = None
             _fetch_remote_sheet_data.clear()
             st.rerun()
     with ru3:
@@ -795,43 +819,44 @@ if STATION_MODE == "reception":
         st.success(st.session_state.pop("_rec_last_fwd_msg"))
 
     next_preview_tok = _next_token_for_date(all_rx, today_s)
-    # Undo the increment from preview check
     st.session_state[f"_local_max_tok_{today_s}"] = next_preview_tok - 1
 
-    st.caption(f"Next Token Today: **#{next_preview_tok}** (Resets automatically to #1 on new date) — Click **Dr Forward** once to send.")
+    st.caption(f"Next Token Today: **#{next_preview_tok}** (Resets automatically to #1 on new date) — Enter all details first, then click **Dr Forward**.")
 
-    # Fresh OP Entry Inputs (Outside st.form so both Dr Forward & Print OP work side-by-side instantly)
+    # Batch Form so values don't trigger partial saves while typing
     _rec_fver = int(st.session_state.get("_rec_form_ver", 0))
-    c1, c2, c3, c4 = st.columns([3, 1.1, 1.3, 2.2])
-    with c1:
-        rec_name = st.text_input("Patient Name*", placeholder="Enter patient full name", key=f"rec_nm_v{_rec_fver}")
-    with c2:
-        rec_age = st.text_input("Age*", placeholder="e.g. 42 Y", key=f"rec_age_v{_rec_fver}")
-    with c3:
-        rec_gender = st.selectbox("Sex", ["Male", "Female", "Other"], key=f"rec_sex_v{_rec_fver}")
-    with c4:
-        rec_doc = st.text_input("Doctor", value=DEFAULT_DOCTOR_NAME, key=f"rec_doc_v{_rec_fver}")
+    with st.form(f"reception_entry_form_v{_rec_fver}", clear_on_submit=False):
+        c1, c2, c3, c4 = st.columns([3, 1.1, 1.3, 2.2])
+        with c1:
+            rec_name = st.text_input("Patient Name*", placeholder="Enter patient full name", key=f"rec_nm_v{_rec_fver}")
+        with c2:
+            rec_age = st.text_input("Age*", placeholder="e.g. 42 Y", key=f"rec_age_v{_rec_fver}")
+        with c3:
+            rec_gender = st.selectbox("Sex", ["Male", "Female", "Other"], key=f"rec_sex_v{_rec_fver}")
+        with c4:
+            rec_doc = st.text_input("Doctor", value=DEFAULT_DOCTOR_NAME, key=f"rec_doc_v{_rec_fver}")
 
-    v1, v2, v3, v4 = st.columns(4)
-    with v1:
-        rec_bp = st.text_input("BP (mmHg)", placeholder="120/80", key=f"rec_bp_v{_rec_fver}")
-    with v2:
-        rec_temp = st.text_input("Temp (°F)", placeholder="98.6", key=f"rec_tmp_v{_rec_fver}")
-    with v3:
-        rec_pulse = st.text_input("Pulse / SpO2", placeholder="78 / 99%", key=f"rec_pls_v{_rec_fver}")
-    with v4:
-        rec_rbs = st.text_input("RBS (mg/dL)", placeholder="110", key=f"rec_rbs_v{_rec_fver}")
+        v1, v2, v3, v4 = st.columns(4)
+        with v1:
+            rec_bp = st.text_input("BP (mmHg)", placeholder="120/80", key=f"rec_bp_v{_rec_fver}")
+        with v2:
+            rec_temp = st.text_input("Temp (°F)", placeholder="98.6", key=f"rec_tmp_v{_rec_fver}")
+        with v3:
+            rec_pulse = st.text_input("Pulse / SpO2", placeholder="78 / 99%", key=f"rec_pls_v{_rec_fver}")
+        with v4:
+            rec_rbs = st.text_input("RBS (mg/dL)", placeholder="110", key=f"rec_rbs_v{_rec_fver}")
 
-    btn_c1, btn_c2 = st.columns([3.2, 1.5])
-    with btn_c1:
-        fwd_clicked = st.button("➡️ Dr Forward", type="primary", use_container_width=True, key="rec_dr_fwd_main_btn")
-    with btn_c2:
-        fresh_print_clicked = st.button("🖨️ Print OP Slip", use_container_width=True, key="rec_fresh_print_btn")
+        btn_c1, btn_c2 = st.columns([3.2, 1.5])
+        with btn_c1:
+            fwd_clicked = st.form_submit_button("➡️ Dr Forward", type="primary", use_container_width=True)
+        with btn_c2:
+            fresh_print_clicked = st.form_submit_button("🖨️ Print OP Slip", use_container_width=True)
 
+    # Open Print Slip ONLY when Print OP Slip button is explicitly pressed
     if fresh_print_clicked:
         p_clean_pr = rec_name.strip()
         if not p_clean_pr:
-            st.warning("Enter Patient Name above to print Fresh OP Slip.")
+            st.warning("Enter Patient Name above to print OP Slip.")
         else:
             st.session_state["_rec_fresh_print_rx"] = {
                 "patient_name": p_clean_pr,
@@ -846,6 +871,7 @@ if STATION_MODE == "reception":
                 "medicines_json": [],
                 "advice_notes": "",
             }
+            st.rerun()
 
     if fwd_clicked:
         p_clean = rec_name.strip()
@@ -877,7 +903,7 @@ if STATION_MODE == "reception":
                     "status": "WAITING_DOCTOR",
                 }
                 st.session_state["rec_local_rx"] = all_rx + [new_item]
-                st.session_state["_rec_fresh_print_rx"] = new_item
+                st.session_state["_rec_fresh_print_rx"] = None
                 st.session_state["_rec_last_fwd_msg"] = f"✅ Forwarded to Doctor! Token #{assigned_tok} — {p_clean}"
                 st.session_state["_rec_form_ver"] = _rec_fver + 1
                 _fetch_remote_sheet_data.clear()
@@ -885,6 +911,7 @@ if STATION_MODE == "reception":
                     target=_sync_post_backend,
                     args=({
                         "action": "reception_forward_patient",
+                        "entry_id": new_item["entry_id"],
                         "date": today_s,
                         "token_no": assigned_tok,
                         "patient_name": p_clean,
@@ -906,20 +933,21 @@ if STATION_MODE == "reception":
             fp_h1, fp_h2 = st.columns([4.5, 1.0])
             with fp_h1:
                 _fp_obj = st.session_state["_rec_fresh_print_rx"]
-                st.markdown(f"#### 🖨️ Fresh OP Slip Preview — Token #{_fp_obj.get('token_no')} ({_fp_obj.get('patient_name')})")
+                st.markdown(f"#### 🖨️ OP Slip Preview — Token #{_fp_obj.get('token_no')} ({_fp_obj.get('patient_name')})")
             with fp_h2:
                 if st.button("✖ Close", key="close_rec_fresh_print", use_container_width=True):
                     st.session_state["_rec_fresh_print_rx"] = None
                     st.rerun()
             render_letterhead_prescription_print(st.session_state["_rec_fresh_print_rx"])
 
-    # Today's OP Queue with Clear Live Status (NO RX ID column)
     def _friendly_status(st_raw: str) -> str:
         s = str(st_raw or "").strip().upper()
         if s == "WAITING_DOCTOR":
             return "✅ Forwarded to Doctor (Waiting)"
         if s == "READY_FOR_PHARMACY":
             return "💊 Doctor Done -> At Pharmacy"
+        if s == "PENDING_PHARMACY":
+            return "⏳ Pending at Pharmacy"
         if s == "COMPLETED":
             return "✔️ Completed"
         return s or "✅ Forwarded"
@@ -927,8 +955,9 @@ if STATION_MODE == "reception":
     today_q = [r for r in all_rx if str(r.get("date", "")).strip() == today_s]
     st.markdown(f"#### Today's OP Queue ({today_s}) — {len(today_q)} Patients")
     if today_q:
+        rec_rev_list = list(reversed(today_q))
         q_rows = []
-        for r in reversed(today_q):
+        for r in rec_rev_list:
             q_rows.append({
                 "Token": f"#{r.get('token_no', '')}",
                 "Patient Name": r.get("patient_name", ""),
@@ -939,32 +968,157 @@ if STATION_MODE == "reception":
                 "RBS": r.get("rbs", "") or "-",
                 "Status": _friendly_status(r.get("status", "")),
             })
-        st.dataframe(pd.DataFrame(q_rows), use_container_width=True, hide_index=True)
+        st.markdown(
+            _build_mobile_responsive_table(
+                ["Token", "Patient Name", "Age / Sex", "BP", "Temp", "Pulse/SpO2", "RBS", "Status"],
+                q_rows,
+            ),
+            unsafe_allow_html=True,
+        )
 
+        # Edit & Resend with Same Token OR Delete Missed OP
+        rec_action_opts = [
+            f"Token #{r.get('token_no', '')} — {r.get('patient_name', '')} ({_friendly_status(r.get('status', ''))})"
+            for r in rec_rev_list
+        ]
+        ra1, ra2, ra3, ra4 = st.columns([3.2, 1.3, 1.2, 1.3])
+        with ra1:
+            rec_sel_idx = st.selectbox(
+                "Select OP Entry",
+                range(len(rec_action_opts)),
+                format_func=lambda i: rec_action_opts[i],
+                key="rec_manage_sel",
+                label_visibility="collapsed",
+            )
+        chosen_rec_op = rec_rev_list[rec_sel_idx]
+        chosen_rec_eid = str(chosen_rec_op.get("entry_id", "")).strip()
+
+        with ra2:
+            if st.button("✏️ Edit / Resend", key="rec_edit_op_btn", use_container_width=True):
+                cur_ed = st.session_state.get("_rec_edit_target_id")
+                st.session_state["_rec_edit_target_id"] = None if cur_ed == chosen_rec_eid else chosen_rec_eid
+                st.rerun()
+        with ra3:
+            if st.button("🖨️ Print Slip", key="rec_print_sel_btn", use_container_width=True):
+                st.session_state["_rec_fresh_print_rx"] = chosen_rec_op
+                st.rerun()
+        with ra4:
+            if st.button("🗑️ Delete OP", key="rec_del_op_btn", use_container_width=True):
+                st.session_state["rec_local_rx"] = [
+                    r for r in all_rx if str(r.get("entry_id", "")).strip() != chosen_rec_eid
+                ]
+                if st.session_state.get("_rec_edit_target_id") == chosen_rec_eid:
+                    st.session_state["_rec_edit_target_id"] = None
+                _fetch_remote_sheet_data.clear()
+                threading.Thread(
+                    target=_sync_post_backend,
+                    args=({
+                        "action": "delete_prescription",
+                        "sheet_name": "OP_Prescriptions",
+                        "entry_id": chosen_rec_eid,
+                        "token_no": chosen_rec_op.get("token_no", ""),
+                        "date": today_s,
+                        "actor_name": _r_user,
+                    },),
+                    daemon=True,
+                ).start()
+                st.toast(f"Deleted Token #{chosen_rec_op.get('token_no')} ({chosen_rec_op.get('patient_name')})")
+                st.rerun()
+
+        # Inline Edit & Resend Box (Keeps Same Token Number)
+        if st.session_state.get("_rec_edit_target_id") == chosen_rec_eid:
+            with st.container(border=True):
+                st.markdown(f"**✏️ Edit & Resend to Doctor — Token #{chosen_rec_op.get('token_no')} (Same Token Retained)**")
+                with st.form(f"rec_edit_form_{chosen_rec_eid}", clear_on_submit=False):
+                    ec1, ec2, ec3, ec4 = st.columns([3, 1.1, 1.3, 2.2])
+                    with ec1:
+                        ed_name = st.text_input("Patient Name*", value=str(chosen_rec_op.get("patient_name", "")))
+                    with ec2:
+                        ed_age = st.text_input("Age*", value=str(chosen_rec_op.get("age", "")))
+                    with ec3:
+                        g_list = ["Male", "Female", "Other"]
+                        cur_sex = str(chosen_rec_op.get("gender", "Male"))
+                        ed_sex = st.selectbox("Sex", g_list, index=g_list.index(cur_sex) if cur_sex in g_list else 0)
+                    with ec4:
+                        ed_doc = st.text_input("Doctor", value=str(chosen_rec_op.get("doctor_name", DEFAULT_DOCTOR_NAME)))
+
+                    ev1, ev2, ev3, ev4 = st.columns(4)
+                    with ev1:
+                        ed_bp = st.text_input("BP (mmHg)", value=str(chosen_rec_op.get("bp", "")))
+                    with ev2:
+                        ed_temp = st.text_input("Temp (°F)", value=str(chosen_rec_op.get("temp", "")))
+                    with ev3:
+                        ed_pulse = st.text_input("Pulse / SpO2", value=str(chosen_rec_op.get("pulse_spo2", "")))
+                    with ev4:
+                        ed_rbs = st.text_input("RBS (mg/dL)", value=str(chosen_rec_op.get("rbs", "")))
+
+                    es1, es2 = st.columns([3, 1])
+                    with es1:
+                        resend_clicked = st.form_submit_button(
+                            f"💾 Save & Resend Token #{chosen_rec_op.get('token_no')} to Doctor",
+                            type="primary",
+                            use_container_width=True,
+                        )
+                    with es2:
+                        cancel_ed = st.form_submit_button("Cancel", use_container_width=True)
+
+                if cancel_ed:
+                    st.session_state["_rec_edit_target_id"] = None
+                    st.rerun()
+
+                if resend_clicked:
+                    if not ed_name.strip():
+                        st.warning("Patient Name cannot be empty.")
+                    else:
+                        new_list = []
+                        updated_obj = None
+                        for r in all_rx:
+                            if str(r.get("entry_id", "")).strip() == chosen_rec_eid:
+                                rc = dict(r)
+                                rc.update({
+                                    "patient_name": ed_name.strip(),
+                                    "age": ed_age.strip(),
+                                    "gender": ed_sex,
+                                    "doctor_name": ed_doc.strip() or DEFAULT_DOCTOR_NAME,
+                                    "bp": ed_bp.strip(),
+                                    "temp": ed_temp.strip(),
+                                    "pulse_spo2": ed_pulse.strip(),
+                                    "rbs": ed_rbs.strip(),
+                                    "status": "WAITING_DOCTOR",
+                                })
+                                updated_obj = rc
+                                new_list.append(rc)
+                            else:
+                                new_list.append(r)
+                        st.session_state["rec_local_rx"] = new_list
+                        st.session_state["_rec_edit_target_id"] = None
+                        st.session_state["_rec_last_fwd_msg"] = f"✅ Updated & Resent Token #{chosen_rec_op.get('token_no')} — {ed_name.strip()} to Doctor!"
+                        _fetch_remote_sheet_data.clear()
+                        threading.Thread(
+                            target=_sync_post_backend,
+                            args=({
+                                "action": "update_prescription",
+                                "sheet_name": "OP_Prescriptions",
+                                "entry_id": chosen_rec_eid,
+                                "token_no": chosen_rec_op.get("token_no"),
+                                "date": today_s,
+                                "patient_name": ed_name.strip(),
+                                "age": ed_age.strip(),
+                                "gender": ed_sex,
+                                "doctor_name": ed_doc.strip() or DEFAULT_DOCTOR_NAME,
+                                "bp": ed_bp.strip(),
+                                "temp": ed_temp.strip(),
+                                "pulse_spo2": ed_pulse.strip(),
+                                "rbs": ed_rbs.strip(),
+                                "status": "WAITING_DOCTOR",
+                                "data": updated_obj or {},
+                                "actor_name": _r_user,
+                            },),
+                            daemon=True,
+                        ).start()
+                        st.rerun()
     else:
         st.info("No OP patients registered today yet. First patient will be Token #1.")
-
-    # Today's Registered OP Reprint (Only Today's Patients — never old dates)
-    if today_q:
-        rec_printable = list(reversed(today_q))
-        with st.expander("🖨️ Reprint Today's Registered OP Slip", expanded=False):
-            rec_print_opts = [
-                f"Token #{r.get('token_no', '')} — {r.get('patient_name', '')} ({_friendly_status(r.get('status', ''))})"
-                for r in rec_printable
-            ]
-            rp1, rp2 = st.columns([3.8, 1.5])
-            with rp1:
-                rec_sel_print_idx = st.selectbox(
-                    "Select Today's Patient",
-                    range(len(rec_print_opts)),
-                    format_func=lambda i: rec_print_opts[i],
-                    key="rec_print_sel",
-                    label_visibility="collapsed",
-                )
-            with rp2:
-                if st.button("🖨️ Print Selected", key="rec_print_toggle_btn", use_container_width=True):
-                    st.session_state["_rec_fresh_print_rx"] = rec_printable[rec_sel_print_idx]
-                    st.rerun()
 
     # 1-Month OP History (Date-Wise) in Reception
     with st.expander("📅 1-Month OP History (Last 30 Days)", expanded=False):
@@ -990,7 +1144,13 @@ if STATION_MODE == "reception":
                 "RBS": r.get("rbs", "") or "-",
                 "Status": _friendly_status(r.get("status", "")),
             } for r in h_list]
-            st.dataframe(pd.DataFrame(h_rows), use_container_width=True, hide_index=True)
+            st.markdown(
+                _build_mobile_responsive_table(
+                    ["Token", "Patient Name", "Age / Sex", "BP", "Temp", "Pulse/SpO2", "RBS", "Status"],
+                    h_rows,
+                ),
+                unsafe_allow_html=True,
+            )
         else:
             st.info(f"No OP records found on {h_date.strftime('%d/%m/%Y')}.")
 
@@ -1015,7 +1175,6 @@ if STATION_MODE == "doctor":
     if isinstance(all_res, dict) and all_res.get("status") == "error":
         st.warning(f"Backend sync notice: {all_res.get('message')}")
 
-    # Today's Reception Queue sorted by Token # (Only today's WAITING_DOCTOR patients)
     waiting_list = [
         r for r in all_rx
         if str(r.get("status", "")).strip() == "WAITING_DOCTOR"
@@ -1028,7 +1187,7 @@ if STATION_MODE == "doctor":
             return 9999
     waiting_list = sorted(waiting_list, key=_tok_sort)
 
-    # Top User & Logout Bar
+    # Top User, Refresh & Logout Bar
     du1, du2, du3 = st.columns([4.8, 1.4, 1.4])
     with du1:
         _d_user = st.session_state.get("auth_user", DEFAULT_DOCTOR_NAME)
@@ -1036,6 +1195,12 @@ if STATION_MODE == "doctor":
     with du2:
         if st.button("🔄 Refresh Queue", key="dr_ref_btn", use_container_width=True):
             st.session_state["_remote_epoch"] = remote_epoch + 1
+            st.session_state["_dr_form_ver"] = int(st.session_state.get("_dr_form_ver", 0)) + 1
+            st.session_state["_dr_edit_rx_id"] = None
+            st.session_state["dr_show_print"] = False
+            for k in list(st.session_state.keys()):
+                if str(k).startswith("dr_meds_df_") or str(k).startswith("dr_live_print_open_"):
+                    del st.session_state[k]
             _fetch_remote_sheet_data.clear()
             st.rerun()
     with du3:
@@ -1049,6 +1214,7 @@ if STATION_MODE == "doctor":
     if st.session_state.get("_dr_last_fwd_msg"):
         st.success(st.session_state.pop("_dr_last_fwd_msg"))
 
+    _dr_fver = int(st.session_state.get("_dr_form_ver", 0))
     d_top1, d_top2 = st.columns([3.8, 2.2])
     with d_top1:
         dr_source = st.radio(
@@ -1058,7 +1224,7 @@ if STATION_MODE == "doctor":
             label_visibility="collapsed",
         )
     with d_top2:
-        dr_name_val = st.text_input("Doctor", value=DEFAULT_DOCTOR_NAME, label_visibility="collapsed")
+        dr_name_val = st.text_input("Doctor", value=DEFAULT_DOCTOR_NAME, label_visibility="collapsed", key=f"dr_doc_nm_v{_dr_fver}")
 
     selected_rx = None
     is_walkin = dr_source.startswith("✍️")
@@ -1070,151 +1236,136 @@ if STATION_MODE == "doctor":
                 f"Token #{r.get('token_no')} — {r.get('patient_name')} ({r.get('age')}/{r.get('gender')}) | BP: {r.get('bp') or '-'}"
                 for r in waiting_list
             ]
-            w_idx = st.selectbox("Select Patient from Queue", range(len(w_labels)), format_func=lambda i: w_labels[i])
+            w_idx = st.selectbox("Select Patient from Queue", range(len(w_labels)), format_func=lambda i: w_labels[i], key=f"dr_q_sel_v{_dr_fver}")
             selected_rx = waiting_list[w_idx]
 
     if selected_rx or is_walkin:
-        rx_key = f"tok_{selected_rx.get('token_no')}_{selected_rx.get('patient_name')}" if selected_rx else "walkin"
+        rx_key = f"tok_{selected_rx.get('token_no')}_{selected_rx.get('patient_name')}_v{_dr_fver}" if selected_rx else f"walkin_v{_dr_fver}"
 
-        st.markdown('<div class="vitals-strip">', unsafe_allow_html=True)
-        p1, p2, p3, v1, v2, v3, v4 = st.columns([2.4, 0.9, 1.0, 1.1, 1.0, 1.3, 1.1])
-        with p1:
-            pt_name = st.text_input("Patient Name*", value=str(selected_rx.get("patient_name", "")) if selected_rx else "", key=f"dr_pt_{rx_key}")
-        with p2:
-            pt_age = st.text_input("Age", value=str(selected_rx.get("age", "")) if selected_rx else "", key=f"dr_age_{rx_key}")
-        with p3:
-            g_opts = ["Male", "Female", "Other"]
-            cur_g = str(selected_rx.get("gender", "Male")) if selected_rx else "Male"
-            pt_gender = st.selectbox("Sex", g_opts, index=g_opts.index(cur_g) if cur_g in g_opts else 0, key=f"dr_sex_{rx_key}")
-        with v1:
-            pt_bp = st.text_input("BP", value=str(selected_rx.get("bp", "")) if selected_rx else "", placeholder="120/80", key=f"dr_bp_{rx_key}")
-        with v2:
-            pt_temp = st.text_input("Temp", value=str(selected_rx.get("temp", "")) if selected_rx else "", placeholder="98.6", key=f"dr_tmp_{rx_key}")
-        with v3:
-            pt_pulse = st.text_input("Pulse/SpO2", value=str(selected_rx.get("pulse_spo2", "")) if selected_rx else "", placeholder="78/99%", key=f"dr_pls_{rx_key}")
-        with v4:
-            pt_rbs = st.text_input("RBS", value=str(selected_rx.get("rbs", "")) if selected_rx else "", placeholder="110", key=f"dr_rbs_{rx_key}")
-        st.markdown('</div>', unsafe_allow_html=True)
+        med_df_key = f"dr_meds_df_{rx_key}"
+        if med_df_key not in st.session_state:
+            st.session_state[med_df_key] = pd.DataFrame([
+                {"Medicine / Inj Name": "", "Dosage": "1-0-1", "Days": "5 Days", "Timing": "After Food"},
+                {"Medicine / Inj Name": "", "Dosage": "0-0-1", "Days": "5 Days", "Timing": "After Food"},
+                {"Medicine / Inj Name": "", "Dosage": "STAT", "Days": "1 Day", "Timing": "IM / IV"},
+                {"Medicine / Inj Name": "", "Dosage": "", "Days": "", "Timing": ""},
+            ])
 
-        left_rx_col, right_adv_col = st.columns([3.15, 0.65])
-        with left_rx_col:
-            st.markdown("#### ℞ Medicines & Injections")
-            st.caption("For Injections: type **Inj ...** in Medicine Name & choose **STAT / IM / IV / BD** in Dosage.")
-            med_df_key = f"dr_meds_df_{rx_key}"
-            if med_df_key not in st.session_state:
-                st.session_state[med_df_key] = pd.DataFrame([
-                    {"Medicine / Inj Name": "", "Dosage": "1-0-1", "Days": "5 Days", "Timing": "After Food"},
-                    {"Medicine / Inj Name": "", "Dosage": "0-0-1", "Days": "5 Days", "Timing": "After Food"},
-                    {"Medicine / Inj Name": "", "Dosage": "STAT", "Days": "1 Day", "Timing": "IM / IV"},
-                    {"Medicine / Inj Name": "", "Dosage": "", "Days": "", "Timing": ""},
-                ])
-
-            edited_meds = st.data_editor(
-                st.session_state[med_df_key],
-                num_rows="dynamic",
-                use_container_width=True,
-                key=f"dr_editor_{rx_key}",
-                column_config={
-                    "Medicine / Inj Name": st.column_config.TextColumn("Medicine / Inj Name", width="large"),
-                    "Dosage": st.column_config.SelectboxColumn(
-                        "Dosage",
-                        options=["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "1-1-0", "STAT", "BD", "TDS", "SOS"],
-                        width="small",
-                    ),
-                    "Days": st.column_config.TextColumn("Days", width="small"),
-                    "Timing": st.column_config.SelectboxColumn(
-                        "Timing",
-                        options=["After Food", "Before Food", "With Food", "Empty Stomach", "Bedtime", "IM / IV", "IM", "IV", "SC", "SOS"],
-                        width="medium",
-                    ),
-                },
-            )
-
-        with right_adv_col:
-            st.markdown('<div class="rx-vertical-split">', unsafe_allow_html=True)
-            st.markdown("#### 📝 Advice")
-            advice_notes = st.text_area(
-                "Advice",
-                height=135,
-                placeholder="• Drink plenty of water\n• Avoid spicy/oily food\n• Review after 5 days",
-                key=f"dr_adv_{rx_key}",
-                label_visibility="collapsed",
-            )
+        # Wrap entire consultation entry inside st.form so nothing saves/reloads mid-typing
+        with st.form(f"doctor_consult_form_{rx_key}", clear_on_submit=False):
+            st.markdown('<div class="vitals-strip">', unsafe_allow_html=True)
+            p1, p2, p3, v1, v2, v3, v4 = st.columns([2.4, 0.9, 1.0, 1.1, 1.0, 1.3, 1.1])
+            with p1:
+                pt_name = st.text_input("Patient Name*", value=str(selected_rx.get("patient_name", "")) if selected_rx else "", key=f"dr_pt_{rx_key}")
+            with p2:
+                pt_age = st.text_input("Age", value=str(selected_rx.get("age", "")) if selected_rx else "", key=f"dr_age_{rx_key}")
+            with p3:
+                g_opts = ["Male", "Female", "Other"]
+                cur_g = str(selected_rx.get("gender", "Male")) if selected_rx else "Male"
+                pt_gender = st.selectbox("Sex", g_opts, index=g_opts.index(cur_g) if cur_g in g_opts else 0, key=f"dr_sex_{rx_key}")
+            with v1:
+                pt_bp = st.text_input("BP", value=str(selected_rx.get("bp", "")) if selected_rx else "", placeholder="120/80", key=f"dr_bp_{rx_key}")
+            with v2:
+                pt_temp = st.text_input("Temp", value=str(selected_rx.get("temp", "")) if selected_rx else "", placeholder="98.6", key=f"dr_tmp_{rx_key}")
+            with v3:
+                pt_pulse = st.text_input("Pulse/SpO2", value=str(selected_rx.get("pulse_spo2", "")) if selected_rx else "", placeholder="78/99%", key=f"dr_pls_{rx_key}")
+            with v4:
+                pt_rbs = st.text_input("RBS", value=str(selected_rx.get("rbs", "")) if selected_rx else "", placeholder="110", key=f"dr_rbs_{rx_key}")
             st.markdown('</div>', unsafe_allow_html=True)
 
-        st.markdown("<hr style='margin:6px 0 8px 0;opacity:0.25;'>", unsafe_allow_html=True)
-        fc1, fc2, fc3, fc4 = st.columns([1.1, 1.8, 1.25, 1.45])
-        with fc1:
-            dr_fee_box = st.number_input("Dr Fees (₹)", min_value=0, step=50, value=250, key=f"dr_fee_box_{rx_key}")
-        with fc2:
-            st.caption("Dr Fee stays hidden on letterhead print.")
-        with fc3:
-            if st.button("🖨️ Print Rx", use_container_width=True, key=f"dr_live_print_btn_{rx_key}"):
-                st.session_state[f"dr_live_print_open_{rx_key}"] = not bool(st.session_state.get(f"dr_live_print_open_{rx_key}", False))
-                st.rerun()
-        with fc4:
-            if st.button("💊 Forward to Pharmacy", type="primary", use_container_width=True, key=f"dr_fwd_btn_{rx_key}"):
-                if not pt_name.strip():
-                    st.warning("Please enter Patient Name.")
-                else:
-                    clean_meds = []
-                    for _, row in edited_meds.iterrows():
-                        m_nm = str(row.get("Medicine / Inj Name", "") or "").strip()
-                        if m_nm:
-                            clean_meds.append({
-                                "name": m_nm,
-                                "dosage": str(row.get("Dosage", "") or "").strip(),
-                                "days": str(row.get("Days", "") or "").strip(),
-                                "food": str(row.get("Timing", "") or "").strip(),
-                            })
-                    tok_for_rx = selected_rx.get("token_no") if selected_rx else _next_token_for_date(all_rx, today_s)
-                    dr_payload = {
-                        "action": "doctor_forward_pharmacy",
-                        "entry_id": str(selected_rx.get("entry_id", "")) if selected_rx else "",
-                        "token_no": tok_for_rx,
-                        "date": str(selected_rx.get("date", today_s)) if selected_rx else today_s,
-                        "patient_name": pt_name.strip(),
-                        "age": pt_age.strip(),
-                        "gender": pt_gender,
-                        "bp": pt_bp.strip(),
-                        "temp": pt_temp.strip(),
-                        "pulse_spo2": pt_pulse.strip(),
-                        "rbs": pt_rbs.strip(),
-                        "doctor_name": dr_name_val.strip() or DEFAULT_DOCTOR_NAME,
-                        "medicines_json": clean_meds,
-                        "advice_notes": advice_notes.strip(),
-                        "dr_fee": float(dr_fee_box),
-                        "actor_name": dr_name_val.strip() or "Doctor",
-                    }
-                    if med_df_key in st.session_state:
-                        del st.session_state[med_df_key]
-                    updated_local = []
-                    matched_existing = False
-                    for item in all_rx:
-                        if selected_rx and str(item.get("entry_id", "")) == str(selected_rx.get("entry_id", "")):
-                            item_copy = dict(item)
-                            item_copy.update({
-                                "patient_name": pt_name.strip(),
-                                "age": pt_age.strip(),
-                                "gender": pt_gender,
-                                "bp": pt_bp.strip(),
-                                "temp": pt_temp.strip(),
-                                "pulse_spo2": pt_pulse.strip(),
-                                "rbs": pt_rbs.strip(),
-                                "medicines_json": clean_meds,
-                                "advice_notes": advice_notes.strip(),
-                                "dr_fee": float(dr_fee_box),
-                                "status": "READY_FOR_PHARMACY",
-                            })
-                            updated_local.append(item_copy)
-                            matched_existing = True
-                        else:
-                            updated_local.append(item)
-                    if not matched_existing:
-                        updated_local.append({
-                            "entry_id": f"RX-{today_s.replace('-', '')}-{tok_for_rx}",
-                            "token_no": tok_for_rx,
-                            "date": today_s,
+            left_rx_col, right_adv_col = st.columns([3.15, 0.65])
+            with left_rx_col:
+                st.markdown("#### ℞ Medicines & Injections")
+                st.caption("For Injections: type **Inj ...** in Medicine Name & choose **STAT / IM / IV / BD** in Dosage.")
+                edited_meds = st.data_editor(
+                    st.session_state[med_df_key],
+                    num_rows="dynamic",
+                    use_container_width=True,
+                    key=f"dr_editor_{rx_key}",
+                    column_config={
+                        "Medicine / Inj Name": st.column_config.TextColumn("Medicine / Inj Name", width="large"),
+                        "Dosage": st.column_config.SelectboxColumn(
+                            "Dosage",
+                            options=["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "1-1-0", "STAT", "BD", "TDS", "SOS"],
+                            width="small",
+                        ),
+                        "Days": st.column_config.TextColumn("Days", width="small"),
+                        "Timing": st.column_config.SelectboxColumn(
+                            "Timing",
+                            options=["After Food", "Before Food", "With Food", "Empty Stomach", "Bedtime", "IM / IV", "IM", "IV", "SC", "SOS"],
+                            width="medium",
+                        ),
+                    },
+                )
+
+            with right_adv_col:
+                st.markdown('<div class="rx-vertical-split">', unsafe_allow_html=True)
+                st.markdown("#### 📝 Advice")
+                advice_notes = st.text_area(
+                    "Advice",
+                    height=135,
+                    placeholder="• Drink plenty of water\n• Avoid spicy/oily food\n• Review after 5 days",
+                    key=f"dr_adv_{rx_key}",
+                    label_visibility="collapsed",
+                )
+                st.markdown('</div>', unsafe_allow_html=True)
+
+            st.markdown("<hr style='margin:6px 0 8px 0;opacity:0.25;'>", unsafe_allow_html=True)
+            fc1, fc2, fc3, fc4 = st.columns([1.1, 1.8, 1.25, 1.45])
+            with fc1:
+                dr_fee_box = st.number_input("Dr Fees (₹)", min_value=0, step=50, value=250, key=f"dr_fee_box_{rx_key}")
+            with fc2:
+                st.caption("Fill all medicines & fees above, then click Forward.")
+            with fc3:
+                dr_print_sub = st.form_submit_button("🖨️ Print Rx", use_container_width=True)
+            with fc4:
+                dr_fwd_sub = st.form_submit_button("💊 Forward to Pharmacy", type="primary", use_container_width=True)
+
+        if dr_print_sub:
+            st.session_state[f"dr_live_print_open_{rx_key}"] = not bool(st.session_state.get(f"dr_live_print_open_{rx_key}", False))
+            st.rerun()
+
+        if dr_fwd_sub:
+            if not pt_name.strip():
+                st.warning("Please enter Patient Name.")
+            else:
+                clean_meds = []
+                for _, row in edited_meds.iterrows():
+                    m_nm = str(row.get("Medicine / Inj Name", "") or "").strip()
+                    if m_nm:
+                        clean_meds.append({
+                            "name": m_nm,
+                            "dosage": str(row.get("Dosage", "") or "").strip(),
+                            "days": str(row.get("Days", "") or "").strip(),
+                            "food": str(row.get("Timing", "") or "").strip(),
+                        })
+                tok_for_rx = selected_rx.get("token_no") if selected_rx else _next_token_for_date(all_rx, today_s)
+                dr_payload = {
+                    "action": "doctor_forward_pharmacy",
+                    "entry_id": str(selected_rx.get("entry_id", "")) if selected_rx else "",
+                    "token_no": tok_for_rx,
+                    "date": str(selected_rx.get("date", today_s)) if selected_rx else today_s,
+                    "patient_name": pt_name.strip(),
+                    "age": pt_age.strip(),
+                    "gender": pt_gender,
+                    "bp": pt_bp.strip(),
+                    "temp": pt_temp.strip(),
+                    "pulse_spo2": pt_pulse.strip(),
+                    "rbs": pt_rbs.strip(),
+                    "doctor_name": dr_name_val.strip() or DEFAULT_DOCTOR_NAME,
+                    "medicines_json": clean_meds,
+                    "advice_notes": advice_notes.strip(),
+                    "dr_fee": float(dr_fee_box),
+                    "actor_name": dr_name_val.strip() or "Doctor",
+                }
+                if med_df_key in st.session_state:
+                    del st.session_state[med_df_key]
+                updated_local = []
+                matched_existing = False
+                for item in all_rx:
+                    if selected_rx and str(item.get("entry_id", "")) == str(selected_rx.get("entry_id", "")):
+                        item_copy = dict(item)
+                        item_copy.update({
                             "patient_name": pt_name.strip(),
                             "age": pt_age.strip(),
                             "gender": pt_gender,
@@ -1227,11 +1378,33 @@ if STATION_MODE == "doctor":
                             "dr_fee": float(dr_fee_box),
                             "status": "READY_FOR_PHARMACY",
                         })
-                    st.session_state["dr_local_rx"] = updated_local
-                    st.session_state["_dr_last_fwd_msg"] = f"✅ Forwarded to Pharmacy! Token #{tok_for_rx} — {pt_name.strip()} (Dr Fee: ₹{int(dr_fee_box)})"
-                    _fetch_remote_sheet_data.clear()
-                    threading.Thread(target=_sync_post_backend, args=(dr_payload,), daemon=True).start()
-                    st.rerun()
+                        updated_local.append(item_copy)
+                        matched_existing = True
+                    else:
+                        updated_local.append(item)
+                if not matched_existing:
+                    updated_local.append({
+                        "entry_id": f"RX-{today_s.replace('-', '')}-{tok_for_rx}",
+                        "token_no": tok_for_rx,
+                        "date": today_s,
+                        "patient_name": pt_name.strip(),
+                        "age": pt_age.strip(),
+                        "gender": pt_gender,
+                        "bp": pt_bp.strip(),
+                        "temp": pt_temp.strip(),
+                        "pulse_spo2": pt_pulse.strip(),
+                        "rbs": pt_rbs.strip(),
+                        "medicines_json": clean_meds,
+                        "advice_notes": advice_notes.strip(),
+                        "dr_fee": float(dr_fee_box),
+                        "status": "READY_FOR_PHARMACY",
+                    })
+                st.session_state["dr_local_rx"] = updated_local
+                st.session_state["_dr_form_ver"] = _dr_fver + 1
+                st.session_state["_dr_last_fwd_msg"] = f"✅ Forwarded to Pharmacy! Token #{tok_for_rx} — {pt_name.strip()} (Dr Fee: ₹{int(dr_fee_box)})"
+                _fetch_remote_sheet_data.clear()
+                threading.Thread(target=_sync_post_backend, args=(dr_payload,), daemon=True).start()
+                st.rerun()
 
         if st.session_state.get(f"dr_live_print_open_{rx_key}", False):
             live_meds = []
@@ -1259,17 +1432,23 @@ if STATION_MODE == "doctor":
                 "advice_notes": advice_notes.strip(),
             })
 
-    # Today's Forwarded to Pharmacy List (Clear Confirmation for Doctor — NO RX ID)
+    # Today's Forwarded to Pharmacy List + Edit & Print Options
     fwd_today_list = [
         r for r in all_rx
         if str(r.get("date", "")).strip() == today_s
-        and str(r.get("status", "")).strip() in ("READY_FOR_PHARMACY", "COMPLETED")
+        and str(r.get("status", "")).strip() in ("READY_FOR_PHARMACY", "PENDING_PHARMACY", "COMPLETED")
     ]
     if fwd_today_list:
         st.markdown(f"#### ✅ Forwarded to Pharmacy Today ({today_s}) — {len(fwd_today_list)} Patients")
+        dr_rev_fwd = list(reversed(fwd_today_list))
         f_rows = []
-        for r in reversed(fwd_today_list):
-            st_lbl = "💊 Sent to Pharmacy (Ready)" if str(r.get("status", "")).strip() == "READY_FOR_PHARMACY" else "✔️ Billed at Pharmacy"
+        for r in dr_rev_fwd:
+            st_raw = str(r.get("status", "")).strip()
+            st_lbl = (
+                "💊 Sent to Pharmacy (Ready)" if st_raw == "READY_FOR_PHARMACY"
+                else "⏳ Pending at Pharmacy" if st_raw == "PENDING_PHARMACY"
+                else "✔️ Billed at Pharmacy"
+            )
             f_rows.append({
                 "Token": f"#{r.get('token_no', '')}",
                 "Patient Name": r.get("patient_name", ""),
@@ -1278,29 +1457,170 @@ if STATION_MODE == "doctor":
                 "Dr Fee": f"₹{int(float(r.get('dr_fee', 0) or 0))}",
                 "Status": st_lbl,
             })
-        st.dataframe(pd.DataFrame(f_rows), use_container_width=True, hide_index=True)
+        st.markdown(
+            _build_mobile_responsive_table(
+                ["Token", "Patient Name", "Age / Sex", "Medicines / Inj", "Dr Fee", "Status"],
+                f_rows,
+            ),
+            unsafe_allow_html=True,
+        )
 
-        # Print Option in Doctor Desk (useful when Pharmacy staff is on leave / absent)
-        dr_rev_fwd = list(reversed(fwd_today_list))
         dr_print_opts = [
             f"Token #{r.get('token_no', '')} — {r.get('patient_name', '')} ({r.get('age', '')}/{r.get('gender', '')})"
             for r in dr_rev_fwd
         ]
-        dp1, dp2 = st.columns([3.8, 1.5])
+        dp1, dp2, dp3 = st.columns([3.4, 1.3, 1.3])
         with dp1:
             dr_sel_print_idx = st.selectbox(
-                "Select Prescription to Print",
+                "Select Prescription",
                 range(len(dr_print_opts)),
                 format_func=lambda i: dr_print_opts[i],
                 key="dr_print_sel",
                 label_visibility="collapsed",
             )
+        chosen_dr_rx = dr_rev_fwd[dr_sel_print_idx]
+        chosen_dr_eid = str(chosen_dr_rx.get("entry_id", "")).strip()
+
         with dp2:
-            if st.button("🖨️ Print Prescription", key="dr_print_toggle_btn", use_container_width=True):
+            if st.button("✏️ Edit Rx", key="dr_edit_saved_btn", use_container_width=True):
+                cur_ed_dr = st.session_state.get("_dr_edit_rx_id")
+                st.session_state["_dr_edit_rx_id"] = None if cur_ed_dr == chosen_dr_eid else chosen_dr_eid
+                st.rerun()
+        with dp3:
+            if st.button("🖨️ Print Rx", key="dr_print_toggle_btn", use_container_width=True):
                 st.session_state["dr_show_print"] = not bool(st.session_state.get("dr_show_print", False))
                 st.rerun()
+
         if st.session_state.get("dr_show_print", False):
-            render_letterhead_prescription_print(dr_rev_fwd[dr_sel_print_idx])
+            render_letterhead_prescription_print(chosen_dr_rx)
+
+        # Doctor Edit & Save Box (Syncs across Reception, Doctor & Pharmacy)
+        if st.session_state.get("_dr_edit_rx_id") == chosen_dr_eid:
+            with st.container(border=True):
+                st.markdown(f"**✏️ Edit Saved Prescription — Token #{chosen_dr_rx.get('token_no')} ({chosen_dr_rx.get('patient_name')})**")
+                ed_med_key = f"dr_saved_med_df_{chosen_dr_eid}"
+                if ed_med_key not in st.session_state:
+                    existing_m = _parse_medicines_list(chosen_dr_rx.get("medicines_json", []))
+                    rows_init = [
+                        {
+                            "Medicine / Inj Name": m.get("name", ""),
+                            "Dosage": m.get("dosage", "1-0-1"),
+                            "Days": m.get("days", "5 Days"),
+                            "Timing": m.get("food", "After Food"),
+                        }
+                        for m in existing_m
+                    ]
+                    if not rows_init:
+                        rows_init = [{"Medicine / Inj Name": "", "Dosage": "1-0-1", "Days": "5 Days", "Timing": "After Food"}]
+                    st.session_state[ed_med_key] = pd.DataFrame(rows_init)
+
+                with st.form(f"dr_edit_saved_form_{chosen_dr_eid}", clear_on_submit=False):
+                    de1, de2, de3, de4, de5 = st.columns([2.2, 0.9, 1.0, 1.1, 1.1])
+                    with de1:
+                        de_pt = st.text_input("Patient Name*", value=str(chosen_dr_rx.get("patient_name", "")))
+                    with de2:
+                        de_age = st.text_input("Age", value=str(chosen_dr_rx.get("age", "")))
+                    with de3:
+                        g_opts2 = ["Male", "Female", "Other"]
+                        cg2 = str(chosen_dr_rx.get("gender", "Male"))
+                        de_sex = st.selectbox("Sex", g_opts2, index=g_opts2.index(cg2) if cg2 in g_opts2 else 0)
+                    with de4:
+                        de_bp = st.text_input("BP", value=str(chosen_dr_rx.get("bp", "")))
+                    with de5:
+                        de_fee = st.number_input("Dr Fees (₹)", min_value=0, step=50, value=int(float(chosen_dr_rx.get("dr_fee", 250) or 0)))
+
+                    de_med_edited = st.data_editor(
+                        st.session_state[ed_med_key],
+                        num_rows="dynamic",
+                        use_container_width=True,
+                        key=f"dr_ed_tbl_{chosen_dr_eid}",
+                        column_config={
+                            "Medicine / Inj Name": st.column_config.TextColumn("Medicine / Inj Name", width="large"),
+                            "Dosage": st.column_config.SelectboxColumn(
+                                "Dosage",
+                                options=["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "1-1-0", "STAT", "BD", "TDS", "SOS"],
+                                width="small",
+                            ),
+                            "Days": st.column_config.TextColumn("Days", width="small"),
+                            "Timing": st.column_config.SelectboxColumn(
+                                "Timing",
+                                options=["After Food", "Before Food", "With Food", "Empty Stomach", "Bedtime", "IM / IV", "IM", "IV", "SC", "SOS"],
+                                width="medium",
+                            ),
+                        },
+                    )
+                    de_adv = st.text_area("Advice", value=str(chosen_dr_rx.get("advice_notes", "") or ""), height=80)
+                    ds1, ds2 = st.columns([3, 1])
+                    with ds1:
+                        dr_ed_save = st.form_submit_button("💾 Save Modified Rx", type="primary", use_container_width=True)
+                    with ds2:
+                        dr_ed_cancel = st.form_submit_button("Cancel", use_container_width=True)
+
+                if dr_ed_cancel:
+                    if ed_med_key in st.session_state:
+                        del st.session_state[ed_med_key]
+                    st.session_state["_dr_edit_rx_id"] = None
+                    st.rerun()
+
+                if dr_ed_save:
+                    if not de_pt.strip():
+                        st.warning("Patient Name required.")
+                    else:
+                        upd_meds = []
+                        for _, r_m in de_med_edited.iterrows():
+                            mn = str(r_m.get("Medicine / Inj Name", "") or "").strip()
+                            if mn:
+                                upd_meds.append({
+                                    "name": mn,
+                                    "dosage": str(r_m.get("Dosage", "") or "").strip(),
+                                    "days": str(r_m.get("Days", "") or "").strip(),
+                                    "food": str(r_m.get("Timing", "") or "").strip(),
+                                })
+                        new_rx_all = []
+                        upd_rx_obj = None
+                        for item in all_rx:
+                            if str(item.get("entry_id", "")).strip() == chosen_dr_eid:
+                                ic = dict(item)
+                                ic.update({
+                                    "patient_name": de_pt.strip(),
+                                    "age": de_age.strip(),
+                                    "gender": de_sex,
+                                    "bp": de_bp.strip(),
+                                    "medicines_json": upd_meds,
+                                    "advice_notes": de_adv.strip(),
+                                    "dr_fee": float(de_fee),
+                                })
+                                upd_rx_obj = ic
+                                new_rx_all.append(ic)
+                            else:
+                                new_rx_all.append(item)
+                        if ed_med_key in st.session_state:
+                            del st.session_state[ed_med_key]
+                        st.session_state["dr_local_rx"] = new_rx_all
+                        st.session_state["_dr_edit_rx_id"] = None
+                        st.session_state["_dr_last_fwd_msg"] = f"✅ Updated Prescription for Token #{chosen_dr_rx.get('token_no')} ({de_pt.strip()})!"
+                        _fetch_remote_sheet_data.clear()
+                        threading.Thread(
+                            target=_sync_post_backend,
+                            args=({
+                                "action": "update_prescription",
+                                "sheet_name": "OP_Prescriptions",
+                                "entry_id": chosen_dr_eid,
+                                "token_no": chosen_dr_rx.get("token_no"),
+                                "date": str(chosen_dr_rx.get("date", today_s)),
+                                "patient_name": de_pt.strip(),
+                                "age": de_age.strip(),
+                                "gender": de_sex,
+                                "bp": de_bp.strip(),
+                                "medicines_json": upd_meds,
+                                "advice_notes": de_adv.strip(),
+                                "dr_fee": float(de_fee),
+                                "data": upd_rx_obj or {},
+                                "actor_name": dr_name_val.strip() or "Doctor",
+                            },),
+                            daemon=True,
+                        ).start()
+                        st.rerun()
 
     # 1-Month Consultation History in Doctor Desk
     with st.expander("📅 1-Month Consultation History (Last 30 Days)", expanded=False):
@@ -1325,7 +1645,13 @@ if STATION_MODE == "doctor":
                 "Advice": r.get("advice_notes", "") or "—",
                 "Dr Fee": f"₹{int(float(r.get('dr_fee', 0) or 0))}",
             } for r in dh_list]
-            st.dataframe(pd.DataFrame(dh_rows), use_container_width=True, hide_index=True)
+            st.markdown(
+                _build_mobile_responsive_table(
+                    ["Token", "Patient Name", "Age / Sex", "Vitals", "Medicines / Inj", "Advice", "Dr Fee"],
+                    dh_rows,
+                ),
+                unsafe_allow_html=True,
+            )
         else:
             st.info(f"No consultation records found on {dh_date.strftime('%d/%m/%Y')}.")
 
@@ -1366,7 +1692,6 @@ def _build_day_closing_grand_total_row(sheet_name: str, df_sheet: pd.DataFrame, 
     return row
 
 def _bg_post_worker(url: str, payload: dict):
-    """Sends write/edit/delete + day closing grand total sync to Google Sheets asynchronously using pooled session."""
     try:
         sess = _get_http_session()
         sess.post(url, json=payload, timeout=14, allow_redirects=True)
@@ -1539,7 +1864,6 @@ def _parse_sheet_num(val) -> float:
         return float(s)
     except ValueError:
         pass
-    # Recover numbers accidentally formatted as Date/Time in Google Sheets (e.g. 250 -> 9/6/1900, 500 -> 12:00:00)
     if s in ("12:00:00", "12:00:00 PM") or "1899-12-30T12:00" in s:
         return 500.0
     for fmt in ("%m/%d/%Y", "%d/%m/%Y", "%Y-%m-%d"):
@@ -2160,17 +2484,31 @@ EXPENSE_CATEGORY_OPTIONS = [
 TODAY_ISO = date.today().strftime("%Y-%m-%d")
 
 # =============================================================================
-# TAB 1: 1. Patient Counter (+ Doctor Rx Queue Print — NO RX ID & NO Dr Fee Auto-Fill)
+# TAB 1: 1. Patient Counter (+ Auto Next Token + Pending Patient Entry Option)
 # =============================================================================
 if selected_tab == "1. Patient Counter":
-    ready_rx_list = [r for r in rx_records if str(r.get("status", "")).strip() == "READY_FOR_PHARMACY"]
+    def _rx_tok_num(item):
+        try:
+            return int(float(str(item.get("token_no", 0) or 0)))
+        except Exception:
+            return 9999
+
+    ready_rx_list = sorted(
+        [r for r in rx_records if str(r.get("status", "")).strip() == "READY_FOR_PHARMACY"],
+        key=_rx_tok_num,
+    )
+    pending_rx_list = sorted(
+        [r for r in rx_records if str(r.get("status", "")).strip() == "PENDING_PHARMACY"],
+        key=_rx_tok_num,
+    )
 
     selected_rx_obj = None
+    # Active Doctor Prescriptions Ready (Auto-advances to next token after save)
     if ready_rx_list:
         with st.container(border=True):
             rx_h1, rx_h2 = st.columns([4.2, 1.3])
             with rx_h1:
-                st.markdown(f"#### 💊 Doctor Prescriptions Ready ({len(ready_rx_list)}) — Print & Auto-Fill")
+                st.markdown(f"#### 💊 Doctor Prescriptions Ready ({len(ready_rx_list)}) — Auto-Next Token")
             with rx_h2:
                 if st.button("🔄 Check New Rx", key="btn_chk_rx_t1", use_container_width=True):
                     force_remote_reload()
@@ -2180,21 +2518,70 @@ if selected_tab == "1. Patient Counter":
                 f"Token #{r.get('token_no')} — {r.get('patient_name')} (Age: {r.get('age')}) | Suggested Dr Fee: ₹{int(float(r.get('dr_fee', 0) or 0))}"
                 for r in ready_rx_list
             ]
+            _rx_sel_ver = int(st.session_state.get("_pharm_rx_sel_ver", 0))
             chosen_rx_idx = st.selectbox(
                 "Select Doctor Prescription",
                 range(len(rx_opts)),
                 index=1,
                 format_func=lambda i: rx_opts[i],
-                key="pharm_rx_selector",
+                key=f"pharm_rx_selector_v{_rx_sel_ver}",
             )
             if chosen_rx_idx > 0:
                 selected_rx_obj = ready_rx_list[chosen_rx_idx - 1]
                 with st.expander("🖨️ Print Prescription Slip (Letterhead Ready — No Dr Fee on Print)", expanded=True):
                     render_letterhead_prescription_print(selected_rx_obj)
 
+    # Pending Patients Section (Patients returning later for payment / medicines)
+    if pending_rx_list:
+        with st.container(border=True):
+            st.markdown(f"#### ⏳ Pending Patient Entries ({len(pending_rx_list)}) — Pay / Collect Medicines Later")
+            pend_rows = [{
+                "Token": f"#{r.get('token_no', '')}",
+                "Date": format_ddmmyyyy(r.get("date", "")),
+                "Patient Name": r.get("patient_name", ""),
+                "Age / Sex": f"{r.get('age', '')} / {r.get('gender', '')}",
+                "Medicines / Inj": _format_rx_summary_text(r.get("medicines_json", [])),
+                "Suggested Dr Fee": f"₹{int(float(r.get('dr_fee', 0) or 0))}",
+                "Pending Note": str(r.get("pending_note", "") or "Will return later"),
+            } for r in pending_rx_list]
+            st.markdown(
+                _build_mobile_responsive_table(
+                    ["Token", "Date", "Patient Name", "Age / Sex", "Medicines / Inj", "Suggested Dr Fee", "Pending Note"],
+                    pend_rows,
+                ),
+                unsafe_allow_html=True,
+            )
+
+            p_opts = ["(Select Pending Patient to Load into Counter Form)"] + [
+                f"Token #{r.get('token_no')} — {r.get('patient_name')} ({r.get('pending_note') or 'Pending Payment / Medicines'})"
+                for r in pending_rx_list
+            ]
+            pc1, pc2 = st.columns([3.8, 1.4])
+            with pc1:
+                p_sel_idx = st.selectbox(
+                    "Load Pending Patient",
+                    range(len(p_opts)),
+                    format_func=lambda i: p_opts[i],
+                    key="pharm_pending_sel",
+                    label_visibility="collapsed",
+                )
+            with pc2:
+                if p_sel_idx > 0:
+                    if st.button("🖨️ Print Pending Rx", key="btn_print_pending_rx", use_container_width=True):
+                        st.session_state["_pharm_pending_print_obj"] = pending_rx_list[p_sel_idx - 1]
+                        st.rerun()
+            if p_sel_idx > 0:
+                selected_rx_obj = pending_rx_list[p_sel_idx - 1]
+
+            if st.session_state.get("_pharm_pending_print_obj"):
+                render_letterhead_prescription_print(st.session_state["_pharm_pending_print_obj"])
+                if st.button("✖ Close Pending Print Preview", key="close_pend_print"):
+                    st.session_state["_pharm_pending_print_obj"] = None
+                    st.rerun()
+
     st.subheader("1. Patient Counter — Dr Fees & Medicine Sale")
 
-    rx_tag = f"tok_{selected_rx_obj.get('token_no')}_{selected_rx_obj.get('patient_name')}" if selected_rx_obj else "manual"
+    rx_tag = f"tok_{selected_rx_obj.get('entry_id')}_{selected_rx_obj.get('token_no')}_{selected_rx_obj.get('patient_name')}" if selected_rx_obj else "manual"
     prefill_patient = str(selected_rx_obj.get("patient_name", "")) if selected_rx_obj else ""
     prefill_age = str(selected_rx_obj.get("age", "")) if selected_rx_obj else ""
     prefill_doc = str(selected_rx_obj.get("doctor_name", DEFAULT_DOCTOR_NAME)) if selected_rx_obj else DEFAULT_DOCTOR_NAME
@@ -2207,7 +2594,7 @@ if selected_tab == "1. Patient Counter":
         prefill_note = f"Token #{prefill_tok}"
 
     if selected_rx_obj and float(selected_rx_obj.get("dr_fee", 0) or 0) > 0:
-        st.caption(f"Doctor Suggested Fee: **₹{int(float(selected_rx_obj.get('dr_fee', 0)))}** — Please enter below under **Dr Fee Cash** or **Dr Fee PhonePe** based on how the patient paid.")
+        st.caption(f"Doctor Suggested Fee: **₹{int(float(selected_rx_obj.get('dr_fee', 0)))}** — Enter under **Dr Fee Cash** or **Dr Fee PhonePe**, OR click **Mark as Pending** if patient will pay/collect later.")
 
     with st.form("patient_counter_batch_form", clear_on_submit=False):
         c1, c2 = st.columns(2)
@@ -2231,7 +2618,6 @@ if selected_tab == "1. Patient Counter":
                 key=f"{_widget_key('cnt_doctor')}_{rx_tag}",
             )
 
-        # Do NOT auto-fill Dr Fee Cash or PhonePe because payment mode is chosen at counter
         f1, f2 = st.columns(2)
         with f1:
             dr_cash = amount_input("Dr Fee Cash (₹)", key=f"cnt_dr_cash_{rx_tag}", default_val=None)
@@ -2245,15 +2631,69 @@ if selected_tab == "1. Patient Counter":
             med_phonepe = amount_input("Medicine PhonePe (₹)", key=f"cnt_med_phonepe_{rx_tag}")
 
         cnt_notes = st.text_input(
-            "Notes (Optional)",
+            "Notes / Pending Reason (Optional)",
             value=prefill_note,
-            placeholder="Token # / Walk-in medicine only",
+            placeholder="Token # / Will return evening for payment & medicines",
             key=f"{_widget_key('cnt_notes')}_{rx_tag}",
         )
 
-        save_cnt_clicked = st.form_submit_button("⚡ Save Patient Entry", type="primary", use_container_width=True)
+        sb_col1, sb_col2 = st.columns([3.0, 1.8])
+        with sb_col1:
+            save_cnt_clicked = st.form_submit_button("⚡ Save Patient Entry", type="primary", use_container_width=True)
+        with sb_col2:
+            mark_pending_clicked = st.form_submit_button("⏳ Mark as Pending (Later)", use_container_width=True)
 
     sel_iso = to_iso_date(cnt_date)
+
+    if mark_pending_clicked:
+        p_clean = cnt_patient.strip()
+        if not p_clean:
+            st.warning("Please enter Patient Name before marking as Pending.")
+        else:
+            pend_note_txt = cnt_notes.strip() or "Will return later for payment / medicines"
+            if prefill_rx_id:
+                for _rx_item in st.session_state.get("store_prescriptions", []):
+                    if str(_rx_item.get("entry_id", "")).strip() == prefill_rx_id:
+                        _rx_item["status"] = "PENDING_PHARMACY"
+                        _rx_item["pending_note"] = pend_note_txt
+                fire_and_forget_backend({
+                    "action": "update_prescription",
+                    "sheet_name": "OP_Prescriptions",
+                    "entry_id": prefill_rx_id,
+                    "status": "PENDING_PHARMACY",
+                    "pending_note": pend_note_txt,
+                })
+            else:
+                new_pend_tok = _next_token_for_date(st.session_state.get("store_prescriptions", []), sel_iso)
+                new_pend_id = f"RX-{sel_iso.replace('-', '')}-{new_pend_tok}"
+                new_pend_obj = {
+                    "entry_id": new_pend_id,
+                    "token_no": new_pend_tok,
+                    "date": sel_iso,
+                    "patient_name": p_clean,
+                    "age": "",
+                    "gender": "",
+                    "doctor_name": cnt_doctor.strip() or DEFAULT_DOCTOR_NAME,
+                    "dr_fee": 0,
+                    "medicines_json": [],
+                    "status": "PENDING_PHARMACY",
+                    "pending_note": pend_note_txt,
+                }
+                st.session_state["store_prescriptions"] = st.session_state.get("store_prescriptions", []) + [new_pend_obj]
+                fire_and_forget_backend({
+                    "action": "reception_forward_patient",
+                    "entry_id": new_pend_id,
+                    "date": sel_iso,
+                    "token_no": new_pend_tok,
+                    "patient_name": p_clean,
+                    "doctor_name": cnt_doctor.strip() or DEFAULT_DOCTOR_NAME,
+                    "status": "PENDING_PHARMACY",
+                    "pending_note": pend_note_txt,
+                })
+            st.session_state["_pharm_rx_sel_ver"] = int(st.session_state.get("_pharm_rx_sel_ver", 0)) + 1
+            reset_form_keys(["cnt_patient", "cnt_dr_cash", "cnt_dr_phonepe", "cnt_med_cash", "cnt_med_phonepe", "cnt_notes"])
+            st.toast(f"⏳ Moved {p_clean} to Pending List — Next Token Loaded!")
+            st.rerun()
 
     if save_cnt_clicked:
         dr_total = dr_cash + dr_phonepe
@@ -2265,7 +2705,7 @@ if selected_tab == "1. Patient Counter":
         elif not cnt_patient.strip():
             st.warning("Please enter Patient Name (or 'Walk-in').")
         elif grand_total <= 0:
-            st.warning("Enter Dr Fees or Medicine Amount before saving.")
+            st.warning("Enter Dr Fees or Medicine Amount before saving (or click Mark as Pending).")
         else:
             next_pt_id = generate_sequential_entry_id("PT", df_counter, "entry_id", cnt_date, df_audit=df_audit, sheet_name="Patient_Counter")
             next_dr_id = generate_sequential_entry_id("DR", df_dr, "entry_id", cnt_date, df_audit=df_audit, sheet_name="Dr_Fees")
@@ -2340,8 +2780,10 @@ if selected_tab == "1. Patient Counter":
                 "rx_entry_id": prefill_rx_id,
             })
 
+            # Bump selector version so next waiting token automatically becomes active
+            st.session_state["_pharm_rx_sel_ver"] = int(st.session_state.get("_pharm_rx_sel_ver", 0)) + 1
             reset_form_keys(["cnt_patient", "cnt_dr_cash", "cnt_dr_phonepe", "cnt_med_cash", "cnt_med_phonepe", "cnt_notes"])
-            st.toast(f"Saved {next_pt_id} ({p_clean}): ₹{grand_total:,.0f}")
+            st.toast(f"Saved {next_pt_id} ({p_clean}): ₹{grand_total:,.0f} — Next Token Ready!")
             st.rerun()
 
     df_counter = st.session_state["store_counter"]
@@ -2389,511 +2831,4 @@ if selected_tab == "1. Patient Counter":
     ]
     cnt_disp_cols = ["entry_id", "date", "staff_name", "patient_name", "dr_cash", "dr_phonepe", "dr_total", "med_cash", "med_phonepe", "med_total", "grand_total"]
 
-    render_editable_entries_table(
-        tab_key="cnt",
-        sheet_name="Patient_Counter",
-        raw_df=today_cnt,
-        id_col="entry_id",
-        prefix="PT",
-        add_action="add_patient_counter",
-        display_cols_override=cnt_disp_cols,
-        editable_fields=cnt_fields,
-        recalc_fn=_recalc_counter,
-    )
-
-    if st.session_state.get("show_hist_cnt", False):
-        render_datewise_history_panel(
-            tab_key="cnt",
-            full_df=df_counter,
-            id_col="entry_id",
-            prefix="PT",
-            add_action="add_patient_counter",
-            editable_fields=cnt_fields,
-            recalc_fn=_recalc_counter,
-            display_cols_override=cnt_disp_cols,
-        )
-
-# =============================================================================
-# TAB 2: 2. Expenditure
-# =============================================================================
-elif selected_tab == "2. Expenditure":
-    st.subheader("2. Expenditure (Cash Only)")
-
-    with st.form("expenditure_batch_form", clear_on_submit=False):
-        c1, c2 = st.columns(2)
-        with c1:
-            exp_date = st.date_input("Date*", value=date.today(), format="DD/MM/YYYY", key=_widget_key("exp_date"))
-        with c2:
-            exp_staff = render_staff_selector("Staff Name", "exp_staff")
-
-        c3, c4 = st.columns(2)
-        with c3:
-            exp_category = st.selectbox("Expense Category*", EXPENSE_CATEGORY_OPTIONS, index=0, key=_widget_key("exp_cat_select"))
-        with c4:
-            exp_cash_amt = amount_input("Cash Amount (₹)*", key="exp_cash_amt")
-
-        exp_notes = st.text_input("Description*", placeholder="Distributor name, Tea, Covers, Auto, etc.", key=_widget_key("exp_notes"))
-        save_exp_clicked = st.form_submit_button("⚡ Save Cash Expenditure", type="primary", use_container_width=True)
-
-    sel_iso = to_iso_date(exp_date)
-
-    if save_exp_clicked:
-        if not exp_date:
-            st.warning("Please select a date.")
-        elif exp_category == "Select":
-            st.warning("Please select an Expense Category.")
-        elif exp_cash_amt <= 0:
-            st.warning("Enter Cash amount.")
-        else:
-            next_exp_id = generate_sequential_entry_id("EXP", df_exp, "entry_id", exp_date, df_audit=df_audit, sheet_name="Expenditures")
-            n_clean = exp_notes.strip()
-
-            _append_local_row("Expenditures", {
-                "entry_id": next_exp_id,
-                "date": sel_iso,
-                "staff_name": exp_staff,
-                "category": exp_category,
-                "cash_amount": exp_cash_amt,
-                "notes": n_clean,
-            })
-            _append_local_audit("ADD", "Expenditures", next_exp_id, f"{exp_category}: ₹{exp_cash_amt}")
-
-            fire_and_forget_backend({
-                "action": "add_expenditure",
-                "entry_id": next_exp_id,
-                "date": sel_iso,
-                "staff_name": exp_staff,
-                "category": exp_category,
-                "cash_amount": exp_cash_amt,
-                "notes": n_clean,
-            })
-
-            reset_form_keys(["exp_cash_amt", "exp_notes", "exp_cat_select"])
-            st.toast(f"Saved {next_exp_id} ({exp_category}): ₹{exp_cash_amt:,.2f}")
-            st.rerun()
-
-    df_exp = st.session_state["store_exp"]
-    today_exp = df_exp[df_exp["date"].astype(str).str.strip() == TODAY_ISO] if not df_exp.empty else pd.DataFrame()
-
-    eh_left, eh_right = st.columns([3.8, 1.5])
-    with eh_left:
-        st.markdown(f"<div class='section-hdr-title'>Cash Expenditure Entries ({format_ddmmyyyy(TODAY_ISO)})</div>", unsafe_allow_html=True)
-    with eh_right:
-        if st.button("📜 Transactions History", key="btn_tx_history_exp", use_container_width=True):
-            st.session_state["show_hist_exp"] = not bool(st.session_state.get("show_hist_exp", False))
-            st.rerun()
-
-    exp_fields = [
-        {"name": "date", "label": "Date", "type": "date"},
-        {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
-        {"name": "category", "label": "Category", "type": "select", "options": [x for x in EXPENSE_CATEGORY_OPTIONS if x != "Select"]},
-        {"name": "cash_amount", "label": "Cash Amount (₹)", "type": "float"},
-        {"name": "notes", "label": "Notes", "type": "text"},
-    ]
-    exp_disp_cols = ["entry_id", "date", "staff_name", "category", "cash_amount", "notes"]
-
-    render_editable_entries_table(
-        tab_key="exp",
-        sheet_name="Expenditures",
-        raw_df=today_exp,
-        id_col="entry_id",
-        prefix="EXP",
-        add_action="add_expenditure",
-        display_cols_override=exp_disp_cols,
-        editable_fields=exp_fields,
-        recalc_fn=None,
-    )
-
-    if st.session_state.get("show_hist_exp", False):
-        render_datewise_history_panel(
-            tab_key="exp",
-            full_df=df_exp,
-            id_col="entry_id",
-            prefix="EXP",
-            add_action="add_expenditure",
-            editable_fields=exp_fields,
-            recalc_fn=None,
-            display_cols_override=exp_disp_cols,
-        )
-
-# =============================================================================
-# TAB 3: 3. Owner Handover
-# =============================================================================
-elif selected_tab == "3. Owner Handover":
-    st.subheader("3. End-of-Day Owner Handover")
-
-    c1, c2 = st.columns(2)
-    with c1:
-        ho_date = st.date_input("Date*", value=date.today(), format="DD/MM/YYYY", key="ho_date")
-    with c2:
-        ho_staff = render_staff_selector("Handover By (Staff)", "ho_staff")
-
-    sel_d_str = to_iso_date(ho_date)
-    sel_ddmmyyyy = format_ddmmyyyy(sel_d_str)
-
-    suggested_open = 0.0
-    if not df_handover.empty and "retained_in_counter" in df_handover.columns:
-        prev_rows = df_handover[df_handover["date"].astype(str) < sel_d_str].sort_values(by="date", ascending=False)
-        if not prev_rows.empty:
-            suggested_open = float(prev_rows.iloc[0]["retained_in_counter"])
-
-    day_cnt = df_counter[df_counter["date"].astype(str).str.strip() == sel_d_str] if not df_counter.empty else pd.DataFrame()
-    if not day_cnt.empty:
-        dr_c = float(day_cnt["dr_cash"].sum())
-        dr_p = float(day_cnt["dr_phonepe"].sum())
-        op_c = float(day_cnt["med_cash"].sum())
-        op_p = float(day_cnt["med_phonepe"].sum())
-    else:
-        dr_c = float(df_dr[df_dr["date"].astype(str).str.strip() == sel_d_str]["cash"].sum()) if not df_dr.empty else 0.0
-        dr_p = float(df_dr[df_dr["date"].astype(str).str.strip() == sel_d_str]["phonepe"].sum()) if not df_dr.empty else 0.0
-        op_c = float(df_op[df_op["date"].astype(str).str.strip() == sel_d_str]["cash"].sum()) if not df_op.empty else 0.0
-        op_p = float(df_op[df_op["date"].astype(str).str.strip() == sel_d_str]["phonepe"].sum()) if not df_op.empty else 0.0
-
-    day_exp = df_exp[df_exp["date"].astype(str).str.strip() == sel_d_str] if not df_exp.empty else pd.DataFrame()
-    exp_c = float(day_exp["cash_amount"].sum()) if not day_exp.empty else 0.0
-
-    df_counter = st.session_state["store_counter"]
-    df_op = st.session_state["store_op"]
-    df_dr = st.session_state["store_dr"]
-    df_exp = st.session_state["store_exp"]
-    df_handover = st.session_state["store_handover"]
-
-    total_cash_in = dr_c + op_c
-    total_phonepe_in = dr_p + op_p
-    total_cash_out = exp_c
-    expected_cash_default = suggested_open + total_cash_in - total_cash_out
-
-    _ho_snap_key = f"_ho_calc_snap_{sel_d_str}"
-    if expected_cash_default > 0 or _ho_snap_key not in st.session_state:
-        st.session_state[_ho_snap_key] = expected_cash_default
-    if expected_cash_default <= 0 and float(st.session_state.get(_ho_snap_key, 0.0)) > 0:
-        expected_cash_default = float(st.session_state[_ho_snap_key])
-
-    s1, s2 = st.columns(2)
-    s1.metric("Dr Fees (Cash / UPI)", f"₹{dr_c:,.0f} / ₹{dr_p:,.0f}")
-    s2.metric("Medicine OP (Cash / UPI)", f"₹{op_c:,.0f} / ₹{op_p:,.0f}")
-    s3, s4 = st.columns(2)
-    s3.metric("Total Collection", f"₹{(total_cash_in + total_phonepe_in):,.0f}", delta=f"Cash ₹{total_cash_in:,.0f} | UPI ₹{total_phonepe_in:,.0f}")
-    s4.metric("Cash Expenditure", f"₹{total_cash_out:,.0f}")
-
-    if not day_cnt.empty or not day_exp.empty:
-        st.markdown("#### Staff-Wise Day Summary")
-        staff_summary_rows = []
-        all_day_staff = sorted(list(set(
-            (day_cnt["staff_name"].dropna().astype(str).tolist() if not day_cnt.empty else []) +
-            (day_exp["staff_name"].dropna().astype(str).tolist() if not day_exp.empty else [])
-        )))
-        for stf in all_day_staff:
-            s_c = day_cnt[day_cnt["staff_name"].astype(str) == stf] if not day_cnt.empty else pd.DataFrame()
-            s_e = day_exp[day_exp["staff_name"].astype(str) == stf] if not day_exp.empty else pd.DataFrame()
-            stf_dr_c = float(s_c["dr_cash"].sum()) if not s_c.empty else 0.0
-            stf_dr_p = float(s_c["dr_phonepe"].sum()) if not s_c.empty else 0.0
-            stf_med_c = float(s_c["med_cash"].sum()) if not s_c.empty else 0.0
-            stf_med_p = float(s_c["med_phonepe"].sum()) if not s_c.empty else 0.0
-            stf_exp = float(s_e["cash_amount"].sum()) if not s_e.empty else 0.0
-            stf_net_cash = (stf_dr_c + stf_med_c) - stf_exp
-            staff_summary_rows.append({
-                "Staff Name": stf,
-                "Patients": len(s_c),
-                "Dr Cash": stf_dr_c,
-                "Dr UPI": stf_dr_p,
-                "Med Cash": stf_med_c,
-                "Med UPI": stf_med_p,
-                "Cash Exp": stf_exp,
-                "Net Cash": stf_net_cash,
-            })
-        if staff_summary_rows:
-            st.dataframe(pd.DataFrame(staff_summary_rows), use_container_width=True, hide_index=True)
-
-    st.divider()
-    with st.form("handover_batch_form", clear_on_submit=False):
-        col_l, col_r = st.columns(2)
-        with col_l:
-            opening_cash = amount_input("Opening Cash (₹)", key=f"ho_open_{sel_d_str}", default_val=suggested_open)
-            actual_cash = amount_input("Actual Cash Counted (₹)", key=f"ho_actual_{sel_d_str}", default_val=max(0.0, expected_cash_default))
-        with col_r:
-            handover_amt = amount_input("Handover to Owner (₹)", key=f"ho_amt_{sel_d_str}", default_val=max(0.0, expected_cash_default))
-            ho_notes = st.text_input("Notes", placeholder="End of day handover", key=f"ho_notes_{sel_d_str}")
-
-        st.info(f"**Expected Counter Cash:** ₹{expected_cash_default:,.2f}")
-        save_ho_clicked = st.form_submit_button("⚡ Save Owner Handover", type="primary", use_container_width=True)
-
-    expected_cash = opening_cash + total_cash_in - total_cash_out
-    retained_cash = actual_cash - handover_amt
-
-    if save_ho_clicked:
-        next_ho_id = generate_sequential_entry_id("HO", df_handover, "entry_id", ho_date, df_audit=df_audit, sheet_name="Owner_Handovers")
-        ho_payload = {
-            "entry_id": next_ho_id,
-            "date": sel_d_str,
-            "staff_name": ho_staff,
-            "opening_cash": opening_cash,
-            "total_cash_in": total_cash_in,
-            "total_phonepe_in": total_phonepe_in,
-            "total_cash_out": total_cash_out,
-            "expected_cash": expected_cash,
-            "actual_cash": actual_cash,
-            "handover_to_owner": handover_amt,
-            "retained_in_counter": retained_cash,
-            "notes": ho_notes.strip(),
-        }
-        _append_local_row("Owner_Handovers", ho_payload)
-        _append_local_audit("ADD", "Owner_Handovers", next_ho_id, f"Handover: ₹{handover_amt}")
-        fire_and_forget_backend({"action": "add_handover", **ho_payload})
-        st.toast(f"Saved {next_ho_id}")
-        st.rerun()
-
-    st.markdown("### WhatsApp Daily Report to Owner")
-    wa_msg = f"""*SRI LAKSHMI GAYATRI MEDICALS ({sel_ddmmyyyy})*
-Closed By: {ho_staff}
-==================================
-Opening Cash: ₹{opening_cash:,.0f}
-
-COLLECTIONS (Cash | PhonePe):
-• Dr Fees: ₹{dr_c:,.0f} | ₹{dr_p:,.0f}
-• Medicine OP Sale: ₹{op_c:,.0f} | ₹{op_p:,.0f}
-• Total In: Cash ₹{total_cash_in:,.0f} | PhonePe ₹{total_phonepe_in:,.0f}
-
-EXPENDITURE (Cash Only):
-• Total Cash Spent: ₹{exp_c:,.0f}
-==================================
-Expected Cash: ₹{expected_cash:,.0f}
-Actual Cash: ₹{actual_cash:,.0f}
-Handover to Owner: ₹{handover_amt:,.0f}
-Next Day Counter Cash: ₹{retained_cash:,.0f}"""
-
-    _copy_b64 = base64.b64encode(wa_msg.encode("utf-8")).decode("utf-8")
-    _dl_b64 = base64.b64encode(wa_msg.encode("utf-8")).decode("utf-8")
-    _dl_fname = f"WhatsApp_Report_{sel_ddmmyyyy.replace('/', '-')}.txt"
-    _escaped_pre = wa_msg.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-    st.components.v1.html(
-        f"""
-        <div id="waCardWrap" style="
-            background:#18181b; border:1px solid rgba(255,255,255,0.14); border-radius:10px;
-            padding:12px 14px 16px 14px; font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; color:#f4f4f5;">
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.1);">
-                <span style="font-size:12px; font-weight:700; color:#99f6e4;">WhatsApp Report Card (Copy &amp; Send)</span>
-                <div style="display:flex; align-items:center; gap:6px;">
-                    <button id="waCopyBtn" onclick="copyWaCard()" title="Copy" style="
-                        width:30px; height:30px; border-radius:6px; border:1px solid rgba(255,255,255,0.18);
-                        background:#27272a; color:#ffffff; font-size:14px; cursor:pointer;">📋</button>
-                    <a href="data:text/plain;base64,{_dl_b64}" download="{_dl_fname}" title="Download" style="
-                        display:inline-flex; align-items:center; justify-content:center;
-                        width:30px; height:30px; border-radius:6px; border:1px solid rgba(255,255,255,0.18);
-                        background:#27272a; color:#ffffff; font-size:14px; text-decoration:none;">⬇</a>
-                </div>
-            </div>
-            <pre style="margin:0; white-space:pre-wrap; font-size:13px; line-height:1.45; color:#f4f4f5;">{_escaped_pre}</pre>
-        </div>
-        <script>
-        function getWaText() {{
-            const raw = atob("{_copy_b64}");
-            const bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
-            return new TextDecoder().decode(bytes);
-        }}
-        function copyWaCard() {{
-            const text = getWaText();
-            const btn = document.getElementById("waCopyBtn");
-            if (navigator.clipboard && navigator.clipboard.writeText) {{
-                navigator.clipboard.writeText(text).then(() => {{
-                    btn.textContent = "✓";
-                    setTimeout(() => {{ btn.textContent = "📋"; }}, 1200);
-                }}).catch(() => {{}});
-            }}
-        }}
-        function resizeWaFrame() {{
-            try {{
-                const wrap = document.getElementById("waCardWrap");
-                if (wrap && window.frameElement) {{
-                    window.frameElement.style.height = (wrap.scrollHeight + 16) + "px";
-                }}
-            }} catch (e) {{}}
-        }}
-        window.addEventListener("load", resizeWaFrame);
-        setTimeout(resizeWaFrame, 80);
-        </script>
-        """,
-        height=400,
-    )
-
-    df_handover = st.session_state["store_handover"]
-    today_ho = df_handover[df_handover["date"].astype(str).str.strip() == TODAY_ISO] if not df_handover.empty else pd.DataFrame()
-
-    hh_left, hh_right = st.columns([3.8, 1.5])
-    with hh_left:
-        st.markdown(f"<div class='section-hdr-title'>Owner Handover Entries ({format_ddmmyyyy(TODAY_ISO)})</div>", unsafe_allow_html=True)
-    with hh_right:
-        if st.button("📜 Transactions History", key="btn_tx_history_ho", use_container_width=True):
-            st.session_state["show_hist_ho"] = not bool(st.session_state.get("show_hist_ho", False))
-            st.rerun()
-
-    def _recalc_ho(orig, upd):
-        act = float(upd.get("actual_cash", 0.0))
-        ho_a = float(upd.get("handover_to_owner", 0.0))
-        return {**upd, "retained_in_counter": act - ho_a}
-
-    ho_fields = [
-        {"name": "date", "label": "Date", "type": "date"},
-        {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
-        {"name": "actual_cash", "label": "Actual Cash (₹)", "type": "float"},
-        {"name": "handover_to_owner", "label": "Handover (₹)", "type": "float"},
-        {"name": "notes", "label": "Notes", "type": "text"},
-    ]
-    ho_disp_cols = ["entry_id", "date", "staff_name", "opening_cash", "total_cash_in", "total_cash_out", "actual_cash", "handover_to_owner", "retained_in_counter"]
-
-    render_editable_entries_table(
-        tab_key="ho",
-        sheet_name="Owner_Handovers",
-        raw_df=today_ho,
-        id_col="entry_id",
-        prefix="HO",
-        add_action="add_handover",
-        display_cols_override=ho_disp_cols,
-        editable_fields=ho_fields,
-        recalc_fn=_recalc_ho,
-    )
-
-    if st.session_state.get("show_hist_ho", False):
-        render_datewise_history_panel(
-            tab_key="ho",
-            full_df=df_handover,
-            id_col="entry_id",
-            prefix="HO",
-            add_action="add_handover",
-            editable_fields=ho_fields,
-            recalc_fn=_recalc_ho,
-            display_cols_override=ho_disp_cols,
-        )
-
-# =============================================================================
-# TAB 4: 4. Reports & Audit
-# =============================================================================
-elif selected_tab == "4. Reports & Audit":
-    if not st.session_state.get("owner_unlocked", False):
-        st.warning("Monthly Report & Audit Log are restricted to Owner. Enter Owner PIN:")
-        with st.form("tab4_owner_pin_form"):
-            o_pin = st.text_input("Owner PIN", type="password", placeholder="••••")
-            o_sub = st.form_submit_button("Unlock Reports", type="primary")
-        if o_sub:
-            if str(o_pin or "").strip() == _get_effective_owner_pin() and _get_effective_owner_pin():
-                st.session_state["owner_unlocked"] = True
-                if not _is_strict_staff_session():
-                    st.session_state["auth_role"] = "owner"
-                st.rerun()
-            else:
-                st.error("Invalid Owner PIN.")
-        st.stop()
-
-    rc1, rc2 = st.columns([5, 1])
-    with rc1:
-        st.subheader("4. Monthly & Daily Reports (Owner View)")
-    with rc2:
-        if st.button("Refresh Data", use_container_width=True):
-            force_remote_reload()
-            st.rerun()
-
-    all_dates = []
-    for dframe in [df_counter, df_op, df_dr, df_exp, df_handover]:
-        if not dframe.empty and "date" in dframe.columns:
-            all_dates.extend(dframe["date"].dropna().astype(str).tolist())
-
-    current_ym = date.today().strftime("%Y-%m")
-    parsed_months = set([current_ym])
-    for d_str in all_dates:
-        if len(d_str) >= 7:
-            parsed_months.add(d_str[:7])
-
-    month_options = ["All Time"] + sorted(list(parsed_months), reverse=True)
-    sel_month = st.selectbox("Select Month", month_options, index=1 if len(month_options) > 1 else 0)
-
-    def filter_by_month(df):
-        if df.empty or "date" not in df.columns or sel_month == "All Time":
-            return df
-        return df[df["date"].astype(str).str.startswith(sel_month)]
-
-    f_cnt = filter_by_month(df_counter)
-    f_op = filter_by_month(df_op)
-    f_dr = filter_by_month(df_dr)
-    f_exp = filter_by_month(df_exp)
-    f_ho = filter_by_month(df_handover)
-
-    if not f_cnt.empty:
-        tot_dr_c, tot_dr_p = f_cnt["dr_cash"].sum(), f_cnt["dr_phonepe"].sum()
-        tot_op_c, tot_op_p = f_cnt["med_cash"].sum(), f_cnt["med_phonepe"].sum()
-    else:
-        tot_dr_c, tot_dr_p = f_dr["cash"].sum(), f_dr["phonepe"].sum()
-        tot_op_c, tot_op_p = f_op["cash"].sum(), f_op["phonepe"].sum()
-
-    tot_exp_c = f_exp["cash_amount"].sum()
-    tot_ho_owner = f_ho["handover_to_owner"].sum()
-
-    grand_cash_in = tot_dr_c + tot_op_c
-    grand_phonepe_in = tot_dr_p + tot_op_p
-    grand_total_in = grand_cash_in + grand_phonepe_in
-
-    st.markdown(f"### Summary — {sel_month}")
-    m1, m2 = st.columns(2)
-    m1.metric("Dr Fees Total", f"₹{(tot_dr_c + tot_dr_p):,.0f}", delta=f"Cash ₹{tot_dr_c:,.0f} | UPI ₹{tot_dr_p:,.0f}")
-    m2.metric("Medicine OP Total", f"₹{(tot_op_c + tot_op_p):,.0f}", delta=f"Cash ₹{tot_op_c:,.0f} | UPI ₹{tot_op_p:,.0f}")
-    m3, m4 = st.columns(2)
-    m3.metric("Cash Expenditure", f"₹{tot_exp_c:,.0f}")
-    m4.metric("Owner Handover", f"₹{tot_ho_owner:,.0f}")
-
-    breakdown_df = pd.DataFrame([
-        {"Category": "Dr Fees", "Cash (₹)": tot_dr_c, "PhonePe (₹)": tot_dr_p, "Total (₹)": tot_dr_c + tot_dr_p},
-        {"Category": "Medicine OP Sale", "Cash (₹)": tot_op_c, "PhonePe (₹)": tot_op_p, "Total (₹)": tot_op_c + tot_op_p},
-        {"Category": "Expenditure (Cash Only)", "Cash (₹)": tot_exp_c, "PhonePe (₹)": 0.0, "Total (₹)": tot_exp_c},
-        {"Category": "Owner Handover", "Cash (₹)": tot_ho_owner, "PhonePe (₹)": 0.0, "Total (₹)": tot_ho_owner},
-        {
-            "Category": "NET COLLECTION (Dr + OP)",
-            "Cash (₹)": grand_cash_in,
-            "PhonePe (₹)": grand_phonepe_in,
-            "Total (₹)": grand_total_in,
-        },
-    ])
-    st.dataframe(breakdown_df, use_container_width=True, hide_index=True)
-
-    chart_df = pd.DataFrame({
-        "Section": ["Dr Fees", "Medicine OP Sale", "Cash Expenditure"],
-        "Cash": [tot_dr_c, tot_op_c, tot_exp_c],
-        "PhonePe": [tot_dr_p, tot_op_p, 0.0],
-    })
-    import plotly.express as px
-    fig = px.bar(chart_df, x="Section", y=["Cash", "PhonePe"], barmode="group", title=f"{sel_month} — Cash vs PhonePe")
-    st.plotly_chart(fig, use_container_width=True)
-
-    st.divider()
-    st.markdown("### Export Full Workbook (Separate Sheets)")
-    full_wb = build_excel_bytes(
-        {
-            "Patient_Counter": append_grand_total_row(f_cnt),
-            "Dr_Fees": append_grand_total_row(f_dr),
-            "OP_Sales": append_grand_total_row(f_op),
-            "Expenditures": append_grand_total_row(f_exp),
-            "Owner_Handovers": append_grand_total_row(f_ho),
-        },
-        summary_rows=breakdown_df.to_dict("records"),
-    )
-    if full_wb is not None:
-        st.download_button(
-            label=f"Download All Sheets Workbook ({sel_month}.xlsx)",
-            data=full_wb,
-            file_name=f"SLGM_Report_{sel_month}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
-            key=f"dl_full_wb_{sel_month}",
-        )
-
-    st.divider()
-    st.subheader("Audit Log")
-    if df_audit is not None and not df_audit.empty:
-        aud_disp = df_audit.copy()
-        if sel_month != "All Time" and "timestamp" in aud_disp.columns:
-            aud_m = aud_disp[aud_disp["timestamp"].astype(str).str.startswith(sel_month)]
-            if not aud_m.empty:
-                aud_disp = aud_m
-        aud_disp = aud_disp.iloc[::-1].reset_index(drop=True)
-        st.dataframe(aud_disp, use_container_width=True, hide_index=True)
-    else:
-        st.info("No audit logs recorded yet.")
+    render_editable
