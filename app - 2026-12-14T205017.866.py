@@ -746,7 +746,7 @@ def render_letterhead_prescription_print(rx: dict):
         <div class="sheet-wrap">
             <div class="meta">
                 <div><strong>Patient:</strong> {p_name} &nbsp;|&nbsp; <strong>Age/Sex:</strong> {p_age} / {p_gender}</div>
-                <div><strong>Token:</strong> #{p_token} &nbsp;|&nbsp; <strong>Date:</strong> {p_date}</div>
+                <div><strong>Token:</strong> #{p_token} &nbsp;|&nbsp; <strong>Date:</strong> {p_date[8:10]}-{p_date[5:7]}-{p_date[0:4]}</div>
             </div>
             <div class="vitals">
                 <strong>Vitals:</strong> &nbsp;
