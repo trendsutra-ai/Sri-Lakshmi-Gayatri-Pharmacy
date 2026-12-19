@@ -806,7 +806,7 @@ if STATION_MODE == "reception":
     ru1, ru2, ru3 = st.columns([4.8, 1.4, 1.4])
     with ru1:
         _r_user = st.session_state.get("staff_locked_user") or st.session_state.get("auth_user", "Reception")
-        st.caption(f"Logged in: **{_r_user}** (RECEPTION) • Date: **{today_s}**")
+        st.caption(f"Logged in: **{_r_user}** (RECEPTION) • Date: **{today_ist().strftime('%d-%m-%Y')}**")
     with ru2:
         if st.button("🔄 Refresh", key="rec_ref_btn", use_container_width=True):
             st.session_state["_remote_epoch"] = remote_epoch + 1
@@ -1193,7 +1193,7 @@ if STATION_MODE == "doctor":
     du1, du2, du3 = st.columns([4.8, 1.4, 1.4])
     with du1:
         _d_user = st.session_state.get("auth_user", DEFAULT_DOCTOR_NAME)
-        st.caption(f"Logged in: **{_d_user}** • Date: **{today_s}**")
+        st.caption(f"Logged in: **{_d_user}** • Date: **{today_ist().strftime('%d-%m-%Y')}**")
     with du2:
         if st.button("🔄 Refresh Queue", key="dr_ref_btn", use_container_width=True):
             st.session_state["_remote_epoch"] = remote_epoch + 1
