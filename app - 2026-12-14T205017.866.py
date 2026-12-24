@@ -462,16 +462,77 @@ def _parse_api_response(resp: requests.Response) -> dict:
             "message": f"Non-JSON response (HTTP {resp.status_code}): {snippet}",
         }
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_resource(show_spinner=False)
+def _get_shared_data_hub():
+    return {
+        "data": None,
+        "status": "idle",
+        "error": "",
+        "last_fetched_ts": 0.0,
+        "in_flight": False,
+        "epoch": -1,
+    }
+
+def _bg_refresh_hub_worker(url: str, target_epoch: int):
+    hub = _get_shared_data_hub()
+    try:
+        sess = _get_http_session()
+        resp = sess.post(url, json={"action": "get_all_data"}, timeout=6, allow_redirects=True)
+        parsed = _parse_api_response(resp)
+        if isinstance(parsed, dict) and parsed.get("status") == "success":
+            hub["data"] = parsed
+            hub["status"] = "success"
+            hub["error"] = ""
+            hub["last_fetched_ts"] = datetime.now().timestamp()
+            hub["epoch"] = target_epoch
+        else:
+            hub["status"] = "error"
+            hub["error"] = parsed.get("message", "Sync error") if isinstance(parsed, dict) else "Sync error"
+    except Exception as e:
+        hub["status"] = "error"
+        hub["error"] = f"Connection timeout/error: {str(e)}"
+    finally:
+        hub["in_flight"] = False
+
+def _trigger_bg_hub_refresh(url: str, force_epoch: int):
+    if not url:
+        return
+    hub = _get_shared_data_hub()
+    if hub.get("in_flight"):
+        return
+    hub["in_flight"] = True
+    threading.Thread(target=_bg_refresh_hub_worker, args=(url, force_epoch), daemon=True).start()
+
 def _fetch_remote_sheet_data(url: str, force_epoch: int):
     if not url:
         return {"status": "error", "message": "APPS_SCRIPT_URL not set in Streamlit Secrets."}
+    hub = _get_shared_data_hub()
+    now_ts = datetime.now().timestamp()
+    age_sec = now_ts - float(hub.get("last_fetched_ts", 0.0))
+    need_refresh = (hub.get("data") is None) or (hub.get("epoch") != force_epoch) or (age_sec > 180)
+
+    if hub.get("data") is not None:
+        if need_refresh:
+            _trigger_bg_hub_refresh(url, force_epoch)
+        return hub["data"]
+
+    # First-ever cold boot: fast 5s initial fetch so any computer never hangs
     try:
         sess = _get_http_session()
-        resp = sess.post(url, json={"action": "get_all_data"}, timeout=10, allow_redirects=True)
-        return _parse_api_response(resp)
+        resp = sess.post(url, json={"action": "get_all_data"}, timeout=5, allow_redirects=True)
+        parsed = _parse_api_response(resp)
+        if isinstance(parsed, dict) and parsed.get("status") == "success":
+            hub["data"] = parsed
+            hub["status"] = "success"
+            hub["error"] = ""
+            hub["last_fetched_ts"] = datetime.now().timestamp()
+            hub["epoch"] = force_epoch
+            return parsed
+        _trigger_bg_hub_refresh(url, force_epoch)
+        return parsed
     except Exception as e:
-        return {"status": "error", "message": f"Connection error: {str(e)}"}
+        _trigger_bg_hub_refresh(url, force_epoch)
+        return {"status": "error", "message": f"Initial sync in background ({str(e)})"}
 
 def _sync_post_backend(payload: dict) -> dict:
     if not APPS_SCRIPT_URL:
@@ -669,6 +730,26 @@ def _build_mobile_responsive_table(headers: list, rows: list) -> str:
 # -----------------------------------------------------------------------------
 # 7. PRINTABLE PRESCRIPTION SLIP (Letterhead Ready — Exact Vitals Units)
 # -----------------------------------------------------------------------------
+def _extract_rx_display_time(rx: dict) -> str:
+    for fld in ("visit_time", "updated_at", "created_at"):
+        raw = str(rx.get(fld, "") or "").strip()
+        if not raw:
+            continue
+        if " " in raw and ":" in raw:
+            t_part = raw.split(" ")[-1][:5]
+            try:
+                dt_t = datetime.strptime(t_part, "%H:%M")
+                return dt_t.strftime("%I:%M %p")
+            except Exception:
+                return t_part
+        if ":" in raw and len(raw) <= 8:
+            try:
+                dt_t = datetime.strptime(raw[:5], "%H:%M")
+                return dt_t.strftime("%I:%M %p")
+            except Exception:
+                return raw
+    return datetime.now(IST).strftime("%I:%M %p")
+
 def render_letterhead_prescription_print(rx: dict):
     meds = _parse_medicines_list(rx.get("medicines_json", "[]"))
 
@@ -696,6 +777,7 @@ def render_letterhead_prescription_print(rx: dict):
     p_gender = html.escape(str(rx.get("gender", "")))
     p_date = html.escape(str(rx.get("date", "")))
     disp_date = f"{p_date[8:10]}-{p_date[5:7]}-{p_date[0:4]}" if len(p_date) >= 10 and p_date[4] == "-" else p_date
+    disp_time = html.escape(_extract_rx_display_time(rx))
     p_token = html.escape(str(rx.get("token_no", "")))
 
     bp_disp = html.escape(_fmt_vital_with_unit(rx.get("bp", ""), "mmHg"))
@@ -708,6 +790,7 @@ def render_letterhead_prescription_print(rx: dict):
     <html>
     <head>
     <meta charset="utf-8">
+    <title></title>
     <style>
         body {{ font-family: Arial, sans-serif; margin: 0; padding: 10px; color: #000000; background: #ffffff; }}
         .sheet-wrap {{ max-width: 820px; margin: auto; }}
@@ -727,33 +810,44 @@ def render_letterhead_prescription_print(rx: dict):
         .left-rx {{ width: 81%; padding-right: 10px; }}
         .right-adv {{ width: 19%; border-left: 1px solid #cbd5e1; padding-left: 10px; }}
         table {{ width: 100%; border-collapse: collapse; font-size: 13.5px; }}
-        th {{ text-align: left; padding: 5px 4px; font-size: 12.5px; }}
+        thead tr {{ border-bottom: 1.5px solid #0f172a; }}
+        th {{ text-align: left; padding: 5px 4px 6px 4px; font-size: 12.5px; }}
         .print-btn {{
             background: #0f766e; color: #ffffff; border: none; padding: 8px 16px;
             font-size: 14px; font-weight: bold; border-radius: 8px; cursor: pointer; margin-bottom: 8px;
         }}
         @page {{
             size: A4;
-            margin-top: 65mm;
-            margin-bottom: 30mm;
-            margin-left: 12mm;
-            margin-right: 12mm;
+            margin: 0mm;
         }}
         @media print {{
             .no-print {{ display: none !important; }}
-            body {{ padding: 0; margin: 0; }}
+            html, body {{
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 210mm;
+                height: 297mm;
+            }}
+            .sheet-wrap {{
+                max-width: 100%;
+                padding-top: 65mm;
+                padding-bottom: 30mm;
+                padding-left: 14mm;
+                padding-right: 14mm;
+                box-sizing: border-box;
+            }}
         }}
     </style>
     </head>
     <body>
         <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; max-width:820px; margin:auto;">
-            <span style="font-size:12.5px; color:#334155;">Letterhead Print Mode (Header 65mm &bull; Footer 30mm &bull; Dr Fee hidden)</span>
+            <span style="font-size:12.5px; color:#334155;">Letterhead Print Mode (Clean A4 • Header 65mm &bull; Footer 30mm &bull; Dr Fee hidden)</span>
             <button class="print-btn" onclick="window.print()">🖨️ Print on Letterhead</button>
         </div>
         <div class="sheet-wrap">
             <div class="meta">
                 <div><strong>Patient:</strong> {p_name} &nbsp;|&nbsp; <strong>Age/Sex:</strong> {p_age} / {p_gender}</div>
-                <div><strong>Token:</strong> #{p_token} &nbsp;|&nbsp; <strong>Date:</strong> {disp_date}</div>
+                <div><strong>Token:</strong> #{p_token} &nbsp;|&nbsp; <strong>Date:</strong> {disp_date} &nbsp;|&nbsp; <strong>Time:</strong> {disp_time}</div>
             </div>
             <div class="vitals">
                 <strong>Vitals:</strong> &nbsp;
@@ -904,7 +998,7 @@ if STATION_MODE == "reception":
             st.session_state["_rec_form_ver"] = int(st.session_state.get("_rec_form_ver", 0)) + 1
             st.session_state["_rec_fresh_print_rx"] = None
             st.session_state["_rec_edit_target_id"] = None
-            _fetch_remote_sheet_data.clear()
+            _trigger_bg_hub_refresh(APPS_SCRIPT_URL, int(st.session_state.get("_remote_epoch", 0)) + 1)
             st.rerun()
     with ru3:
         if st.button("Logout", key="rec_logout_btn", use_container_width=True):
@@ -1000,12 +1094,14 @@ if STATION_MODE == "reception":
                     "rbs": rec_rbs.strip(),
                     "doctor_name": rec_doc.strip() or DEFAULT_DOCTOR_NAME,
                     "status": "WAITING_DOCTOR",
+                    "created_at": now_ist_str(),
+                    "updated_at": now_ist_str(),
                 }
                 st.session_state["rec_local_rx"] = all_rx + [new_item]
                 st.session_state["_rec_fresh_print_rx"] = None
                 st.session_state["_rec_last_fwd_msg"] = f"✅ Forwarded to Doctor! Token #{assigned_tok} — {p_clean}"
                 st.session_state["_rec_form_ver"] = _rec_fver + 1
-                _fetch_remote_sheet_data.clear()
+                _trigger_bg_hub_refresh(APPS_SCRIPT_URL, int(st.session_state.get("_remote_epoch", 0)) + 1)
                 threading.Thread(
                     target=_sync_post_backend,
                     args=({
@@ -1107,7 +1203,7 @@ if STATION_MODE == "reception":
                 ]
                 if st.session_state.get("_rec_edit_target_id") == chosen_rec_eid:
                     st.session_state["_rec_edit_target_id"] = None
-                _fetch_remote_sheet_data.clear()
+                _trigger_bg_hub_refresh(APPS_SCRIPT_URL, int(st.session_state.get("_remote_epoch", 0)) + 1)
                 threading.Thread(
                     target=_sync_post_backend,
                     args=({
@@ -1190,7 +1286,7 @@ if STATION_MODE == "reception":
                         st.session_state["rec_local_rx"] = new_list
                         st.session_state["_rec_edit_target_id"] = None
                         st.session_state["_rec_last_fwd_msg"] = f"✅ Updated & Resent Token #{chosen_rec_op.get('token_no')} — {ed_name.strip()} to Doctor!"
-                        _fetch_remote_sheet_data.clear()
+                        _trigger_bg_hub_refresh(APPS_SCRIPT_URL, int(st.session_state.get("_remote_epoch", 0)) + 1)
                         threading.Thread(
                             target=_sync_post_backend,
                             args=({
@@ -1296,7 +1392,7 @@ if STATION_MODE == "doctor":
             for k in list(st.session_state.keys()):
                 if str(k).startswith("dr_meds_df_") or str(k).startswith("dr_live_print_open_"):
                     del st.session_state[k]
-            _fetch_remote_sheet_data.clear()
+            _trigger_bg_hub_refresh(APPS_SCRIPT_URL, int(st.session_state.get("_remote_epoch", 0)) + 1)
             st.rerun()
     with du3:
         if st.button("Logout", key="dr_logout_btn", use_container_width=True):
@@ -1473,6 +1569,7 @@ if STATION_MODE == "doctor":
                             "advice_notes": advice_notes.strip(),
                             "dr_fee": float(dr_fee_box),
                             "status": "READY_FOR_PHARMACY",
+                            "updated_at": now_ist_str(),
                         })
                         updated_local.append(item_copy)
                         matched_existing = True
@@ -1494,11 +1591,13 @@ if STATION_MODE == "doctor":
                         "advice_notes": advice_notes.strip(),
                         "dr_fee": float(dr_fee_box),
                         "status": "READY_FOR_PHARMACY",
+                        "created_at": now_ist_str(),
+                        "updated_at": now_ist_str(),
                     })
                 st.session_state["dr_local_rx"] = updated_local
                 st.session_state["_dr_form_ver"] = _dr_fver + 1
                 st.session_state["_dr_last_fwd_msg"] = f"✅ Forwarded to Pharmacy! Token #{tok_for_rx} — {pt_name.strip()} (Dr Fee: ₹{int(dr_fee_box)})"
-                _fetch_remote_sheet_data.clear()
+                _trigger_bg_hub_refresh(APPS_SCRIPT_URL, int(st.session_state.get("_remote_epoch", 0)) + 1)
                 threading.Thread(target=_sync_post_backend, args=(dr_payload,), daemon=True).start()
                 st.rerun()
 
@@ -1693,7 +1792,7 @@ if STATION_MODE == "doctor":
                         st.session_state["dr_local_rx"] = new_rx_all
                         st.session_state["_dr_edit_rx_id"] = None
                         st.session_state["_dr_last_fwd_msg"] = f"✅ Updated Prescription for Token #{chosen_dr_rx.get('token_no')} ({de_pt.strip()})!"
-                        _fetch_remote_sheet_data.clear()
+                        _trigger_bg_hub_refresh(APPS_SCRIPT_URL, int(st.session_state.get("_remote_epoch", 0)) + 1)
                         threading.Thread(
                             target=_sync_post_backend,
                             args=({
@@ -1822,7 +1921,7 @@ def _bg_post_worker(url: str, payload: dict):
         d_str = str(payload.get("date") or (payload.get("data", {}) or {}).get("date") or date.today().strftime("%Y-%m-%d")).strip()
         if sheet_target and payload.get("action") != "sync_day_grand_total":
             sess.post(url, json={
-                "action": "sync_day_grand_total",
+                "action": "refresh_all_totals",
                 "sheet_name": sheet_target,
                 "date": d_str,
                 "grand_total_row": payload.get("grand_total_row", {}),
@@ -1869,7 +1968,7 @@ def fire_and_forget_backend(payload: dict):
 def force_remote_reload():
     st.session_state["_remote_epoch"] = int(st.session_state.get("_remote_epoch", 0)) + 1
     st.session_state["_local_store_ready"] = False
-    _fetch_remote_sheet_data.clear()
+    _trigger_bg_hub_refresh(APPS_SCRIPT_URL, int(st.session_state.get("_remote_epoch", 0)) + 1)
 
 def get_staff_dropdown_config():
     locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
