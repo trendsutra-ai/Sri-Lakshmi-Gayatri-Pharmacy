@@ -1971,6 +1971,8 @@ def _bg_post_worker(url: str, payload: dict):
                 "sheet_name": sheet_target,
                 "date": d_str,
                 "grand_total_row": payload.get("grand_total_row", {}),
+                "quick_view_rows": payload.get("quick_view_rows", []),
+                "op_count": payload.get("op_count", 1),
             }, timeout=14, allow_redirects=True)
     except Exception:
         pass
@@ -2007,6 +2009,28 @@ def fire_and_forget_backend(payload: dict):
     sk = STORE_KEYS.get(sheet_target)
     if sk and sk in st.session_state:
         enriched["grand_total_row"] = _build_day_closing_grand_total_row(sheet_target, st.session_state[sk], d_str)
+    if "store_counter" in st.session_state and not st.session_state["store_counter"].empty:
+        _cnt_df = st.session_state["store_counter"].copy()
+        _cnt_df["_iso"] = _cnt_df["date"].apply(normalize_iso_date)
+        _qv_rows = []
+        for _idx, (_d_iso, _grp) in enumerate(sorted(_cnt_df.groupby("_iso"), reverse=True), start=1):
+            _dc = _grp["dr_cash"].apply(_parse_sheet_num).sum() if "dr_cash" in _grp.columns else 0.0
+            _dp = _grp["dr_phonepe"].apply(_parse_sheet_num).sum() if "dr_phonepe" in _grp.columns else 0.0
+            _mc = _grp["med_cash"].apply(_parse_sheet_num).sum() if "med_cash" in _grp.columns else 0.0
+            _mp = _grp["med_phonepe"].apply(_parse_sheet_num).sum() if "med_phonepe" in _grp.columns else 0.0
+            _qv_rows.append({
+                "entry_id": f"QV-{date.today().year}{_idx:02d}",
+                "date": format_ddmmyyyy(_d_iso),
+                "op_counts": int(len(_grp)),
+                "dr_cash": round(float(_dc), 2),
+                "dr_phonepe": round(float(_dp), 2),
+                "dr_total": round(float(_dc + _dp), 2),
+                "med_cash": round(float(_mc), 2),
+                "med_phonepe": round(float(_mp), 2),
+                "med_total": round(float(_mc + _mp), 2),
+                "grand_total": round(float(_dc + _dp + _mc + _mp), 2),
+            })
+        enriched["quick_view_rows"] = _qv_rows
 
     t = threading.Thread(target=_bg_post_worker, args=(APPS_SCRIPT_URL, enriched), daemon=True)
     t.start()
@@ -2946,7 +2970,7 @@ if selected_tab == "1. Patient Counter":
             # Clean OP Count without Age in K column (op_count)
             day_existing_cnt = 0
             if not df_counter.empty and "date" in df_counter.columns:
-                day_existing_cnt = int((df_counter["date"].astype(str).str.strip() == sel_iso).sum())
+                day_existing_cnt = int((df_counter["date"].apply(normalize_iso_date) == sel_iso).sum())
             op_count_val = day_existing_cnt + 1
             n_clean = f"OP #{op_count_val}"
 
@@ -3216,7 +3240,7 @@ elif selected_tab == "3. Owner Handover":
         if not prev_rows.empty:
             suggested_open = float(prev_rows.iloc[0]["retained_in_counter"])
 
-    day_cnt = df_counter[df_counter["date"].astype(str).str.strip() == sel_d_str] if not df_counter.empty else pd.DataFrame()
+    day_cnt = df_counter[df_counter["date"].apply(normalize_iso_date) == sel_d_str] if not df_counter.empty else pd.DataFrame()
     if not day_cnt.empty:
         dr_c = float(day_cnt["dr_cash"].sum())
         dr_p = float(day_cnt["dr_phonepe"].sum())
@@ -3228,7 +3252,7 @@ elif selected_tab == "3. Owner Handover":
         op_c = float(df_op[df_op["date"].astype(str).str.strip() == sel_d_str]["cash"].sum()) if not df_op.empty else 0.0
         op_p = float(df_op[df_op["date"].astype(str).str.strip() == sel_d_str]["phonepe"].sum()) if not df_op.empty else 0.0
 
-    day_exp = df_exp[df_exp["date"].astype(str).str.strip() == sel_d_str] if not df_exp.empty else pd.DataFrame()
+    day_exp = df_exp[df_exp["date"].apply(normalize_iso_date) == sel_d_str] if not df_exp.empty else pd.DataFrame()
     exp_c = float(day_exp["cash_amount"].sum()) if not day_exp.empty else 0.0
 
     df_counter = st.session_state["store_counter"]
