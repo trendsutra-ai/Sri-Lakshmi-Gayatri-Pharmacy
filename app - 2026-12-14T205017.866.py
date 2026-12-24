@@ -681,21 +681,21 @@ def render_letterhead_prescription_print(rx: dict):
             m_food = html.escape(str(m.get("food", "")))
             med_rows_html += f"""
             <tr>
-                <td style="padding:6px 4px; border-bottom:1px dashed #94a3b8;">{idx}.</td>
-                <td style="padding:6px 4px; border-bottom:1px dashed #94a3b8; font-weight:700;">{m_name}</td>
-                <td style="padding:6px 4px; border-bottom:1px dashed #94a3b8;">{m_dose}</td>
-                <td style="padding:6px 4px; border-bottom:1px dashed #94a3b8;">{m_days}</td>
-                <td style="padding:6px 4px; border-bottom:1px dashed #94a3b8;">{m_food}</td>
+                <td style="padding:6px 4px;">{idx}.</td>
+                <td style="padding:6px 4px; font-weight:700;">{m_name}</td>
+                <td style="padding:6px 4px;">{m_dose}</td>
+                <td style="padding:6px 4px;">{m_days}</td>
+                <td style="padding:6px 4px;">{m_food}</td>
             </tr>
             """
-    else:
-        med_rows_html = """<tr><td colspan="5" style="padding:10px; color:#64748b;">No medicines listed</td></tr>"""
 
-    advice_html = html.escape(str(rx.get("advice_notes", "") or "—")).replace("\n", "<br>")
+    raw_adv = str(rx.get("advice_notes", "") or "").strip()
+    advice_html = html.escape(raw_adv).replace("\n", "<br>") if raw_adv else ""
     p_name = html.escape(str(rx.get("patient_name", "")))
     p_age = html.escape(str(rx.get("age", "")))
     p_gender = html.escape(str(rx.get("gender", "")))
     p_date = html.escape(str(rx.get("date", "")))
+    disp_date = f"{p_date[8:10]}-{p_date[5:7]}-{p_date[0:4]}" if len(p_date) >= 10 and p_date[4] == "-" else p_date
     p_token = html.escape(str(rx.get("token_no", "")))
 
     bp_disp = html.escape(_fmt_vital_with_unit(rx.get("bp", ""), "mmHg"))
@@ -721,32 +721,39 @@ def render_letterhead_prescription_print(rx: dict):
             font-size: 13px; margin-bottom: 10px; border: 1px solid #94a3b8;
         }}
         .split {{
-            display: flex; min-height: 220px; border-top: 1.5px solid #0f172a;
-            border-bottom: 1.5px solid #0f172a; padding-top: 8px; padding-bottom: 8px;
+            display: flex; min-height: 220px;
+            padding-top: 8px; padding-bottom: 8px;
         }}
         .left-rx {{ width: 81%; padding-right: 10px; }}
-        .right-adv {{ width: 19%; border-left: 2px solid #0f172a; padding-left: 10px; }}
+        .right-adv {{ width: 19%; border-left: 1px solid #cbd5e1; padding-left: 10px; }}
         table {{ width: 100%; border-collapse: collapse; font-size: 13.5px; }}
-        th {{ text-align: left; border-bottom: 1.5px solid #0f172a; padding: 5px 4px; font-size: 12.5px; }}
+        th {{ text-align: left; padding: 5px 4px; font-size: 12.5px; }}
         .print-btn {{
             background: #0f766e; color: #ffffff; border: none; padding: 8px 16px;
             font-size: 14px; font-weight: bold; border-radius: 8px; cursor: pointer; margin-bottom: 8px;
         }}
+        @page {{
+            size: A4;
+            margin-top: 65mm;
+            margin-bottom: 30mm;
+            margin-left: 12mm;
+            margin-right: 12mm;
+        }}
         @media print {{
             .no-print {{ display: none !important; }}
-            body {{ padding: 0; margin-top: 38mm; }}
+            body {{ padding: 0; margin: 0; }}
         }}
     </style>
     </head>
     <body>
         <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; max-width:820px; margin:auto;">
-            <span style="font-size:12.5px; color:#334155;">Letterhead Print Mode (Top space auto-adjusted on print • Dr Fee hidden)</span>
+            <span style="font-size:12.5px; color:#334155;">Letterhead Print Mode (Header 65mm &bull; Footer 30mm &bull; Dr Fee hidden)</span>
             <button class="print-btn" onclick="window.print()">🖨️ Print on Letterhead</button>
         </div>
         <div class="sheet-wrap">
             <div class="meta">
                 <div><strong>Patient:</strong> {p_name} &nbsp;|&nbsp; <strong>Age/Sex:</strong> {p_age} / {p_gender}</div>
-                <div><strong>Token:</strong> #{p_token} &nbsp;|&nbsp; <strong>Date:</strong> {p_date[8:10]}-{p_date[5:7]}-{p_date[0:4]}</div>
+                <div><strong>Token:</strong> #{p_token} &nbsp;|&nbsp; <strong>Date:</strong> {disp_date}</div>
             </div>
             <div class="vitals">
                 <strong>Vitals:</strong> &nbsp;
@@ -783,6 +790,90 @@ def render_letterhead_prescription_print(rx: dict):
     </html>
     """
     components.html(slip_html, height=430, scrolling=True)
+
+
+def render_patient_rx_search_panel(rx_list: list, station_tag: str):
+    with st.expander("🔍 Search Patient OP & Prescription History (Last 30 Days)", expanded=False):
+        st.caption("Enter Patient Name and/or Age to view all OP visit dates, vitals, medicines, advice & print prescription slip.")
+        sc1, sc2, sc3 = st.columns([2.6, 1.3, 1.1])
+        with sc1:
+            q_name = st.text_input("Patient Name", placeholder="e.g. Sharon / Ramesh", key=f"srch_pt_nm_{station_tag}")
+        with sc2:
+            q_age = st.text_input("Age (Optional)", placeholder="e.g. 33", key=f"srch_pt_age_{station_tag}")
+        with sc3:
+            st.markdown("<div style='height:26px;'></div>", unsafe_allow_html=True)
+            do_srch = st.button("🔍 Search", key=f"srch_btn_{station_tag}", use_container_width=True)
+
+        nm_clean = q_name.strip().lower()
+        age_clean = "".join(ch for ch in q_age.strip() if ch.isdigit())
+
+        if nm_clean or age_clean:
+            cutoff_iso = (today_ist() - timedelta(days=30)).strftime("%Y-%m-%d")
+            matches = []
+            for r in (rx_list or []):
+                r_date = str(r.get("date", "")).strip()
+                if r_date and r_date < cutoff_iso:
+                    continue
+                r_nm = str(r.get("patient_name", "")).strip().lower()
+                r_age_digits = "".join(ch for ch in str(r.get("age", "")).strip() if ch.isdigit())
+                if nm_clean and nm_clean not in r_nm:
+                    continue
+                if age_clean and r_age_digits != age_clean:
+                    continue
+                matches.append(r)
+
+            matches = sorted(matches, key=lambda x: (str(x.get("date", "")), str(x.get("token_no", ""))), reverse=True)
+            if not matches:
+                st.info("No matching patient records found in the last 30 days.")
+            else:
+                st.success(f"Found {len(matches)} OP visit(s) in the last 30 days:")
+                s_rows = []
+                for r in matches:
+                    s_rows.append({
+                        "Date": format_ddmmyyyy(r.get("date", "")),
+                        "Token": f"#{r.get('token_no', '')}",
+                        "Patient Name": r.get("patient_name", ""),
+                        "Age / Sex": f"{r.get('age', '')} / {r.get('gender', '')}",
+                        "Vitals": f"BP:{r.get('bp') or '-'} | T:{r.get('temp') or '-'} | P:{r.get('pulse_spo2') or '-'} | RBS:{r.get('rbs') or '-'}",
+                        "Medicines / Inj": _format_rx_summary_text(r.get("medicines_json", [])),
+                        "Advice": str(r.get("advice_notes", "") or "—"),
+                    })
+                st.markdown(
+                    _build_mobile_responsive_table(
+                        ["Date", "Token", "Patient Name", "Age / Sex", "Vitals", "Medicines / Inj", "Advice"],
+                        s_rows,
+                    ),
+                    unsafe_allow_html=True,
+                )
+
+                pick_opts = [
+                    f"{format_ddmmyyyy(r.get('date', ''))} — Token #{r.get('token_no', '')} — {r.get('patient_name', '')} (Age: {r.get('age', '')})"
+                    for r in matches
+                ]
+                sp1, sp2 = st.columns([3.6, 1.4])
+                with sp1:
+                    sel_m_idx = st.selectbox(
+                        "Select Visit to Print Prescription",
+                        range(len(pick_opts)),
+                        format_func=lambda i: pick_opts[i],
+                        key=f"srch_pick_{station_tag}",
+                        label_visibility="collapsed",
+                    )
+                with sp2:
+                    if st.button("🖨️ Print Prescription", key=f"srch_pr_btn_{station_tag}", use_container_width=True):
+                        st.session_state[f"_srch_print_obj_{station_tag}"] = matches[sel_m_idx]
+                        st.rerun()
+
+                if st.session_state.get(f"_srch_print_obj_{station_tag}"):
+                    p_obj = st.session_state[f"_srch_print_obj_{station_tag}"]
+                    sh1, sh2 = st.columns([4.5, 1.0])
+                    with sh1:
+                        st.markdown(f"**🖨️ Prescription Slip — {p_obj.get('patient_name')} ({format_ddmmyyyy(p_obj.get('date', ''))}, Token #{p_obj.get('token_no')})**")
+                    with sh2:
+                        if st.button("✖ Close", key=f"srch_close_pr_{station_tag}", use_container_width=True):
+                            st.session_state[f"_srch_print_obj_{station_tag}"] = None
+                            st.rerun()
+                    render_letterhead_prescription_print(p_obj)
 
 # =============================================================================
 # STATION A: RECEPTION DESK (?station=reception)
@@ -822,6 +913,8 @@ if STATION_MODE == "reception":
             st.session_state["staff_locked_user"] = None
             st.session_state["staff_session_locked"] = False
             st.rerun()
+
+    render_patient_rx_search_panel(all_rx, "reception")
 
     if st.session_state.get("_rec_last_fwd_msg"):
         st.success(st.session_state.pop("_rec_last_fwd_msg"))
@@ -1212,6 +1305,8 @@ if STATION_MODE == "doctor":
             st.session_state["staff_locked_user"] = None
             st.session_state["staff_session_locked"] = False
             st.rerun()
+
+    render_patient_rx_search_panel(all_rx, "doctor")
 
     if st.session_state.get("_dr_last_fwd_msg"):
         st.success(st.session_state.pop("_dr_last_fwd_msg"))
@@ -2467,6 +2562,7 @@ with _l_col:
         st.rerun()
 
 st.markdown("<hr style='margin:3px 0 8px 0;opacity:0.2;'>", unsafe_allow_html=True)
+render_patient_rx_search_panel(rx_records, "pharmacy")
 
 EXPENSE_CATEGORY_OPTIONS = [
     "Select",
@@ -2707,8 +2803,14 @@ if selected_tab == "1. Patient Counter":
             next_dr_id = generate_sequential_entry_id("DR", df_dr, "entry_id", cnt_date, df_audit=df_audit, sheet_name="Dr_Fees")
             next_op_id = generate_sequential_entry_id("OP", df_op, "entry_id", cnt_date, df_audit=df_audit, sheet_name="OP_Sales")
             doc_clean = cnt_doctor.strip() if dr_total > 0 else "Medicine Only"
-            p_clean = cnt_patient.strip()
-            n_clean = cnt_notes.strip()
+            p_base = cnt_patient.strip()
+            p_clean = f"{p_base} ({prefill_age})" if (prefill_age and f"({prefill_age})" not in p_base) else p_base
+            # Clean OP Count without Age in K column (op_count)
+            day_existing_cnt = 0
+            if not df_counter.empty and "date" in df_counter.columns:
+                day_existing_cnt = int((df_counter["date"].astype(str).str.strip() == sel_iso).sum())
+            op_count_val = day_existing_cnt + 1
+            n_clean = f"OP #{op_count_val}"
 
             _append_local_row("Patient_Counter", {
                 "entry_id": next_pt_id,
@@ -2723,6 +2825,7 @@ if selected_tab == "1. Patient Counter":
                 "med_phonepe": med_phonepe,
                 "med_total": med_total,
                 "grand_total": grand_total,
+                "op_count": op_count_val,
                 "notes": n_clean,
             })
             if dr_total > 0:
@@ -2772,6 +2875,7 @@ if selected_tab == "1. Patient Counter":
                 "med_phonepe": med_phonepe,
                 "med_total": med_total,
                 "grand_total": grand_total,
+                "op_count": op_count_val,
                 "notes": n_clean,
                 "rx_entry_id": prefill_rx_id,
             })
