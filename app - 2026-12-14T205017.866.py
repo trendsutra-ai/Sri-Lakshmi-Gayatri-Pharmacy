@@ -24,6 +24,33 @@ def today_ist() -> date:
 def now_ist_str() -> str:
     return datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
 
+def normalize_iso_date(d_val) -> str:
+    """Converts DD/MM/YYYY, DD-MM-YYYY, or YYYY-MM-DD into YYYY-MM-DD for reliable comparison."""
+    if not d_val:
+        return ""
+    if isinstance(d_val, datetime):
+        return d_val.date().strftime("%Y-%m-%d")
+    if isinstance(d_val, date):
+        return d_val.strftime("%Y-%m-%d")
+    s = str(d_val).strip()
+    if len(s) >= 10 and s[4] in ("-", "/") and s[7] in ("-", "/"):
+        parts = s[:10].replace("/", "-").split("-")
+        if len(parts) == 3 and len(parts[0]) == 4:
+            return f"{parts[0]}-{parts[1].zfill(2)}-{parts[2].zfill(2)}"
+    if len(s) >= 10 and s[2] in ("/", "-") and s[5] in ("/", "-"):
+        parts = s[:10].replace("-", "/").split("/")
+        if len(parts) == 3 and len(parts[2]) == 4:
+            return f"{parts[2]}-{parts[1].zfill(2)}-{parts[0].zfill(2)}"
+    return s
+
+def format_ddmmyyyy(d_val) -> str:
+    """Formats any date string into DD/MM/YYYY (e.g., 24/12/2026)."""
+    iso = normalize_iso_date(d_val)
+    if len(iso) >= 10 and iso[4] == "-" and iso[7] == "-":
+        parts = iso[:10].split("-")
+        return f"{parts[2]}/{parts[1]}/{parts[0]}"
+    return str(d_val or "").strip()
+
 _LOGO_CANDIDATES = [
     "transperent.png", "transparent.png",
     "logo.png", "logo.jpg", "logo.jpeg", "logo.webp",
@@ -665,16 +692,16 @@ def render_login_gate(station_label: str = "Pharmacy & Counter", allow_doctor_mo
 # -----------------------------------------------------------------------------
 def _next_token_for_date(rx_list: list, target_date_str: str) -> int:
     max_tok = 0
-    t_str = str(target_date_str or "").strip()
+    t_iso = normalize_iso_date(target_date_str)
     for r in (rx_list or []):
-        if str(r.get("date", "")).strip() == t_str:
+        if normalize_iso_date(r.get("date", "")) == t_iso:
             try:
                 tok_val = int(float(str(r.get("token_no", 0) or 0).strip()))
                 if tok_val > max_tok:
                     max_tok = tok_val
             except Exception:
                 pass
-    local_key = f"_local_max_tok_{t_str}"
+    local_key = f"_local_max_tok_{t_iso}"
     local_max = int(st.session_state.get(local_key, 0))
     nxt = max(max_tok, local_max) + 1
     st.session_state[local_key] = nxt
@@ -905,8 +932,8 @@ def render_patient_rx_search_panel(rx_list: list, station_tag: str):
             cutoff_iso = (today_ist() - timedelta(days=30)).strftime("%Y-%m-%d")
             matches = []
             for r in (rx_list or []):
-                r_date = str(r.get("date", "")).strip()
-                if r_date and r_date < cutoff_iso:
+                r_date_iso = normalize_iso_date(r.get("date", ""))
+                if r_date_iso and r_date_iso < cutoff_iso:
                     continue
                 r_nm = str(r.get("patient_name", "")).strip().lower()
                 r_age_digits = "".join(ch for ch in str(r.get("age", "")).strip() if ch.isdigit())
@@ -916,7 +943,13 @@ def render_patient_rx_search_panel(rx_list: list, station_tag: str):
                     continue
                 matches.append(r)
 
-            matches = sorted(matches, key=lambda x: (str(x.get("date", "")), str(x.get("token_no", ""))), reverse=True)
+            def _safe_tok_num(x):
+                try:
+                    return int(float(str(x.get("token_no", 0) or 0)))
+                except Exception:
+                    return 0
+
+            matches = sorted(matches, key=lambda x: (normalize_iso_date(x.get("date", "")), _safe_tok_num(x)), reverse=True)
             if not matches:
                 st.info("No matching patient records found in the last 30 days.")
             else:
@@ -1101,24 +1134,30 @@ if STATION_MODE == "reception":
                 st.session_state["_rec_fresh_print_rx"] = None
                 st.session_state["_rec_last_fwd_msg"] = f"✅ Forwarded to Doctor! Token #{assigned_tok} — {p_clean}"
                 st.session_state["_rec_form_ver"] = _rec_fver + 1
-                _trigger_bg_hub_refresh(APPS_SCRIPT_URL, int(st.session_state.get("_remote_epoch", 0)) + 1)
+                def _rec_post_and_refresh(pl_dict, next_ep):
+                    _sync_post_backend(pl_dict)
+                    _trigger_bg_hub_refresh(APPS_SCRIPT_URL, next_ep)
+
                 threading.Thread(
-                    target=_sync_post_backend,
-                    args=({
-                        "action": "reception_forward_patient",
-                        "entry_id": new_item["entry_id"],
-                        "date": today_s,
-                        "token_no": assigned_tok,
-                        "patient_name": p_clean,
-                        "age": rec_age.strip(),
-                        "gender": rec_gender,
-                        "doctor_name": rec_doc.strip() or DEFAULT_DOCTOR_NAME,
-                        "bp": rec_bp.strip(),
-                        "temp": rec_temp.strip(),
-                        "pulse_spo2": rec_pulse.strip(),
-                        "rbs": rec_rbs.strip(),
-                        "actor_name": _r_user,
-                    },),
+                    target=_rec_post_and_refresh,
+                    args=(
+                        {
+                            "action": "reception_forward_patient",
+                            "entry_id": new_item["entry_id"],
+                            "date": format_ddmmyyyy(today_s),
+                            "token_no": assigned_tok,
+                            "patient_name": p_clean,
+                            "age": rec_age.strip(),
+                            "gender": rec_gender,
+                            "doctor_name": rec_doc.strip() or DEFAULT_DOCTOR_NAME,
+                            "bp": rec_bp.strip(),
+                            "temp": rec_temp.strip(),
+                            "pulse_spo2": rec_pulse.strip(),
+                            "rbs": rec_rbs.strip(),
+                            "actor_name": _r_user,
+                        },
+                        int(st.session_state.get("_remote_epoch", 0)) + 1,
+                    ),
                     daemon=True,
                 ).start()
                 st.rerun()
@@ -1147,8 +1186,8 @@ if STATION_MODE == "reception":
             return "✔️ Completed"
         return s or "✅ Forwarded"
 
-    today_q = [r for r in all_rx if str(r.get("date", "")).strip() == today_s]
-    st.markdown(f"#### Today's OP Queue ({today_s}) — {len(today_q)} Patients")
+    today_q = [r for r in all_rx if normalize_iso_date(r.get("date", "")) == today_s]
+    st.markdown(f"#### Today's OP Queue ({format_ddmmyyyy(today_s)}) — {len(today_q)} Patients")
     if today_q:
         rec_rev_list = list(reversed(today_q))
         q_rows = []
@@ -1324,7 +1363,7 @@ if STATION_MODE == "reception":
             key="rec_hist_date",
         )
         h_iso = h_date.strftime("%Y-%m-%d")
-        h_list = [r for r in all_rx if str(r.get("date", "")).strip() == h_iso]
+        h_list = [r for r in all_rx if normalize_iso_date(r.get("date", "")) == h_iso]
         if h_list:
             h_rows = [{
                 "Token": f"#{r.get('token_no', '')}",
@@ -1369,8 +1408,8 @@ if STATION_MODE == "doctor":
 
     waiting_list = [
         r for r in all_rx
-        if str(r.get("status", "")).strip() == "WAITING_DOCTOR"
-        and str(r.get("date", "")).strip() == today_s
+        if str(r.get("status", "")).strip().upper() == "WAITING_DOCTOR"
+        and normalize_iso_date(r.get("date", "")) == today_s
     ]
     def _tok_sort(item):
         try:
@@ -1597,8 +1636,15 @@ if STATION_MODE == "doctor":
                 st.session_state["dr_local_rx"] = updated_local
                 st.session_state["_dr_form_ver"] = _dr_fver + 1
                 st.session_state["_dr_last_fwd_msg"] = f"✅ Forwarded to Pharmacy! Token #{tok_for_rx} — {pt_name.strip()} (Dr Fee: ₹{int(dr_fee_box)})"
-                _trigger_bg_hub_refresh(APPS_SCRIPT_URL, int(st.session_state.get("_remote_epoch", 0)) + 1)
-                threading.Thread(target=_sync_post_backend, args=(dr_payload,), daemon=True).start()
+                def _dr_post_and_refresh(pl_dict, next_ep):
+                    _sync_post_backend(pl_dict)
+                    _trigger_bg_hub_refresh(APPS_SCRIPT_URL, next_ep)
+
+                threading.Thread(
+                    target=_dr_post_and_refresh,
+                    args=(dr_payload, int(st.session_state.get("_remote_epoch", 0)) + 1),
+                    daemon=True,
+                ).start()
                 st.rerun()
 
         if st.session_state.get(f"dr_live_print_open_{rx_key}", False):
@@ -1629,11 +1675,11 @@ if STATION_MODE == "doctor":
 
     fwd_today_list = [
         r for r in all_rx
-        if str(r.get("date", "")).strip() == today_s
-        and str(r.get("status", "")).strip() in ("READY_FOR_PHARMACY", "PENDING_PHARMACY", "COMPLETED")
+        if normalize_iso_date(r.get("date", "")) == today_s
+        and str(r.get("status", "")).strip().upper() in ("READY_FOR_PHARMACY", "PENDING_PHARMACY", "COMPLETED")
     ]
     if fwd_today_list:
-        st.markdown(f"#### ✅ Forwarded to Pharmacy Today ({today_s}) — {len(fwd_today_list)} Patients")
+        st.markdown(f"#### ✅ Forwarded to Pharmacy Today ({format_ddmmyyyy(today_s)}) — {len(fwd_today_list)} Patients")
         dr_rev_fwd = list(reversed(fwd_today_list))
         f_rows = []
         for r in dr_rev_fwd:
@@ -1826,7 +1872,7 @@ if STATION_MODE == "doctor":
             key="dr_hist_date",
         )
         dh_iso = dh_date.strftime("%Y-%m-%d")
-        dh_list = [r for r in all_rx if str(r.get("date", "")).strip() == dh_iso]
+        dh_list = [r for r in all_rx if normalize_iso_date(r.get("date", "")) == dh_iso]
         if dh_list:
             dh_rows = [{
                 "Token": f"#{r.get('token_no', '')}",
@@ -2019,14 +2065,7 @@ def amount_input(label: str, key: str, default_val: float = None) -> float:
     except ValueError:
         return 0.0
 
-def format_ddmmyyyy(d_val) -> str:
-    if not d_val:
-        return ""
-    s = str(d_val).strip()
-    if len(s) >= 10 and s[4] == "-" and s[7] == "-":
-        parts = s[:10].split("-")
-        return f"{parts[2]}/{parts[1]}/{parts[0]}"
-    return s
+# format_ddmmyyyy defined at top of file
 
 def to_iso_date(d_obj) -> str:
     if isinstance(d_obj, date):
@@ -2985,7 +3024,7 @@ if selected_tab == "1. Patient Counter":
             st.rerun()
 
     df_counter = st.session_state["store_counter"]
-    today_cnt = df_counter[df_counter["date"].astype(str).str.strip() == TODAY_ISO] if not df_counter.empty else pd.DataFrame()
+    today_cnt = df_counter[df_counter["date"].apply(normalize_iso_date) == TODAY_ISO] if not df_counter.empty else pd.DataFrame()
     if not today_cnt.empty:
         d_dr_c = float(today_cnt["dr_cash"].sum())
         d_dr_p = float(today_cnt["dr_phonepe"].sum())
@@ -3113,7 +3152,7 @@ elif selected_tab == "2. Expenditure":
             st.rerun()
 
     df_exp = st.session_state["store_exp"]
-    today_exp = df_exp[df_exp["date"].astype(str).str.strip() == TODAY_ISO] if not df_exp.empty else pd.DataFrame()
+    today_exp = df_exp[df_exp["date"].apply(normalize_iso_date) == TODAY_ISO] if not df_exp.empty else pd.DataFrame()
 
     eh_left, eh_right = st.columns([3.8, 1.5])
     with eh_left:
@@ -3364,7 +3403,7 @@ Next Day Counter Cash: ₹{retained_cash:,.0f}"""
     )
 
     df_handover = st.session_state["store_handover"]
-    today_ho = df_handover[df_handover["date"].astype(str).str.strip() == TODAY_ISO] if not df_handover.empty else pd.DataFrame()
+    today_ho = df_handover[df_handover["date"].apply(normalize_iso_date) == TODAY_ISO] if not df_handover.empty else pd.DataFrame()
 
     hh_left, hh_right = st.columns([3.8, 1.5])
     with hh_left:
