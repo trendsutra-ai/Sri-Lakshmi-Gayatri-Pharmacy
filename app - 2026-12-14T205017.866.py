@@ -431,61 +431,162 @@ st.markdown("""
 # Apply explicit ui_theme override if toggled by user (including Streamlit app container & iframe body)
 _ui_theme_mode = st.session_state.get("ui_theme", "auto")
 if _ui_theme_mode in ("light", "dark"):
-    _bg = "#ffffff" if _ui_theme_mode == "light" else "#0e1117"
-    _fg = "#0f172a" if _ui_theme_mode == "light" else "#f4f4f5"
-    _inp_bg = "#ffffff" if _ui_theme_mode == "light" else "#18181b"
-    _inp_bdr = "#cbd5e1" if _ui_theme_mode == "light" else "rgba(255,255,255,0.22)"
+    if _ui_theme_mode == "light":
+        _bg = "#f8fafc"
+        _fg = "#0f172a"
+        _muted = "#334155"
+        _inp_bg = "#ffffff"
+        _inp_bdr = "#64748b"
+        _btn_bg = "#ffffff"
+        _btn_bdr = "#94a3b8"
+        _card_bg = "#ffffff"
+        _radio_bg = "#e6f4f1"
+        _radio_pill_bg = "#ffffff"
+        _tbl_bg = "#ffffff"
+        _tbl_bdr = "#94a3b8"
+        _th_bg = "#e6f4f1"
+        _th_fg = "#0f766e"
+        _row_bdr = "#e2e8f0"
+        _div_line = "#94a3b8"
+        _placeholder_fg = "#64748b"
+    else:
+        _bg = "#0b1117"
+        _fg = "#f1f5f9"
+        _muted = "#cbd5e1"
+        _inp_bg = "#131c26"
+        _inp_bdr = "#334155"
+        _btn_bg = "#16202c"
+        _btn_bdr = "#334155"
+        _card_bg = "#111922"
+        _radio_bg = "#122625"
+        _radio_pill_bg = "#16202c"
+        _tbl_bg = "#111922"
+        _tbl_bdr = "#2dd4bf"
+        _th_bg = "#132e2c"
+        _th_fg = "#5eead4"
+        _row_bdr = "#1e293b"
+        _div_line = "#334155"
+        _placeholder_fg = "#94a3b8"
+
     st.markdown(f"""
     <style>
-        [data-testid="stAppViewContainer"], .stApp, .main {{
+        :root, [data-theme], body {{
+            --slgm-tbl-bg: {_tbl_bg} !important;
+            --slgm-tbl-border: {_tbl_bdr} !important;
+            --slgm-tbl-th-bg: {_th_bg} !important;
+            --slgm-tbl-th-color: {_th_fg} !important;
+            --slgm-tbl-td-color: {_fg} !important;
+            --slgm-tbl-row-border: {_row_bdr} !important;
+            --slgm-tbl-tfoot-bg: {_th_bg} !important;
+            --slgm-tbl-tfoot-lbl: {_th_fg} !important;
+            --slgm-tbl-accent: {_th_fg} !important;
+            --slgm-div-line: {_div_line} !important;
+        }}
+        [data-testid="stAppViewContainer"], .stApp, .main, section.main {{
             background-color: {_bg} !important;
             color: {_fg} !important;
         }}
-        .stTextInput input, .stTextArea textarea, .stNumberInput input,
-        div[data-baseweb="select"] > div, .stDateInput input {{
-            background-color: {_inp_bg} !important;
-            color: {_fg} !important;
+        [data-testid="stVerticalBlockBorderWrapper"] > div {{
+            background-color: {_card_bg} !important;
             border-color: {_inp_bdr} !important;
         }}
-        .stButton>button, .stDownloadButton>button, [data-testid="stFormSubmitButton"]>button {{
+        .stTextInput input, .stTextArea textarea, .stNumberInput input,
+        div[data-baseweb="select"] > div, div[data-baseweb="select"] span,
+        .stDateInput input, [data-baseweb="input"] input {{
+            background-color: {_inp_bg} !important;
             color: {_fg} !important;
+            -webkit-text-fill-color: {_fg} !important;
+            border-color: {_inp_bdr} !important;
         }}
-        .stButton>button[kind="primary"], [data-testid="stFormSubmitButton"]>button[kind="primary"] {{
+        .stTextInput input::placeholder, .stTextArea textarea::placeholder,
+        .stNumberInput input::placeholder, .stDateInput input::placeholder {{
+            color: {_placeholder_fg} !important;
+            -webkit-text-fill-color: {_placeholder_fg} !important;
+            opacity: 0.85 !important;
+        }}
+        .stButton > button, .stDownloadButton > button, [data-testid="stFormSubmitButton"] > button {{
+            background-color: {_btn_bg} !important;
+            color: {_fg} !important;
+            -webkit-text-fill-color: {_fg} !important;
+            border: 1px solid {_btn_bdr} !important;
+        }}
+        .stButton > button *, .stDownloadButton > button *, [data-testid="stFormSubmitButton"] > button * {{
+            color: {_fg} !important;
+            -webkit-text-fill-color: {_fg} !important;
+        }}
+        .stButton > button[kind="primary"], [data-testid="stFormSubmitButton"] > button[kind="primary"] {{
+            background-color: #0f766e !important;
             color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            border-color: #0f766e !important;
+        }}
+        .stButton > button[kind="primary"] *, [data-testid="stFormSubmitButton"] > button[kind="primary"] * {{
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+        }}
+        div[data-testid="stRadio"] div[role="radiogroup"] {{
+            background-color: {_radio_bg} !important;
+            border-color: {_inp_bdr} !important;
+        }}
+        div[data-testid="stRadio"] div[role="radiogroup"] label {{
+            background-color: {_radio_pill_bg} !important;
+            color: {_fg} !important;
+            -webkit-text-fill-color: {_fg} !important;
+        }}
+        [data-testid="stExpander"] summary, [data-testid="stExpander"] details {{
+            background-color: {_card_bg} !important;
+            color: {_fg} !important;
+            border-color: {_inp_bdr} !important;
         }}
         .section-hdr-title, h1, h2, h3, h4, p, span, label, .stCaption, [data-testid="stCaptionContainer"] {{
             color: {_fg} !important;
         }}
+        .vitals-strip {{
+            background-color: {_card_bg} !important;
+            border-color: #0f766e !important;
+        }}
         .top-banner, .top-banner * {{
             color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
         }}
         .banner-subtitle {{
             color: #ccfbf1 !important;
+            -webkit-text-fill-color: #ccfbf1 !important;
         }}
     </style>
     """, unsafe_allow_html=True)
     components.html(
         f"""
         <script>
-        try {{
-            const pDoc = window.parent.document;
-            const root = pDoc.documentElement;
-            root.setAttribute("data-theme", "{_ui_theme_mode}");
-            pDoc.body.setAttribute("data-theme", "{_ui_theme_mode}");
-            const appEl = pDoc.querySelector('[data-testid="stAppViewContainer"]');
-            if (appEl) {{
-                appEl.style.backgroundColor = "{_bg}";
-                appEl.style.color = "{_fg}";
-            }}
-            pDoc.querySelectorAll('iframe').forEach(ifr => {{
-                try {{
-                    const iDoc = ifr.contentDocument || ifr.contentWindow.document;
-                    if (iDoc && iDoc.body) {{
-                        iDoc.body.classList.toggle("dark-theme", "{_ui_theme_mode}" === "dark");
-                    }}
-                }} catch (e) {{}}
-            }});
-        }} catch (e) {{}}
+        (function() {{
+            const mode = "{_ui_theme_mode}";
+            const isDark = (mode === "dark");
+            try {{
+                const pDoc = window.parent.document;
+                pDoc.documentElement.setAttribute("data-theme", mode);
+                pDoc.body.setAttribute("data-theme", mode);
+                const appEl = pDoc.querySelector('[data-testid="stAppViewContainer"]');
+                if (appEl) {{
+                    appEl.style.backgroundColor = "{_bg}";
+                    appEl.style.color = "{_fg}";
+                }}
+                function syncAllIframes() {{
+                    pDoc.querySelectorAll("iframe").forEach(ifr => {{
+                        try {{
+                            const iDoc = ifr.contentDocument || (ifr.contentWindow && ifr.contentWindow.document);
+                            if (iDoc && iDoc.body) {{
+                                iDoc.documentElement.setAttribute("data-theme", mode);
+                                iDoc.body.setAttribute("data-theme", mode);
+                                iDoc.body.classList.toggle("dark-theme", isDark);
+                            }}
+                        }} catch (e) {{}}
+                    }});
+                }}
+                syncAllIframes();
+                setTimeout(syncAllIframes, 120);
+                setTimeout(syncAllIframes, 500);
+            }} catch (e) {{}}
+        }})();
         </script>
         """,
         height=0,
@@ -2089,6 +2190,7 @@ if STATION_MODE == "doctor":
                                 const explicitTheme = pDoc.documentElement.getAttribute("data-theme") || pDoc.body.getAttribute("data-theme");
                                 if (explicitTheme === "light" || explicitTheme === "dark") {{
                                     document.body.classList.toggle("dark-theme", explicitTheme === "dark");
+                                    document.body.style.backgroundColor = (explicitTheme === "dark") ? "#111922" : "#ffffff";
                                     return;
                                 }}
                                 const appEl = pDoc.querySelector('[data-testid="stAppViewContainer"]') || pDoc.body;
@@ -3095,14 +3197,14 @@ def _build_unified_clean_table(disp_df: pd.DataFrame, tab_key: str, id_col: str)
             gtot = _fmt_inr(gt)
             rows_html.append(
                 f"<tr><td><b>{eid}</b></td><td>{dt}</td><td>{stf}</td><td>{pat}</td>"
-                f"<td>{dr_cp}</td><td>{med_cp}</td><td style='font-weight:700;color:#5eead4;'>{gtot}</td></tr>"
+                f"<td>{dr_cp}</td><td>{med_cp}</td><td style='font-weight:700;color:var(--slgm-tbl-accent);'>{gtot}</td></tr>"
             )
         tfoot_html = (
             "<tfoot><tr style='background:rgba(94,234,212,0.12);border-top:2px solid rgba(94,234,212,0.45);'>"
-            f"<td colspan='4' style='font-weight:800;color:#99f6e4;'>TOTAL ({len(disp_df)} Entries)</td>"
-            f"<td style='font-weight:800;color:#ffffff;'>{_fmt_inr(s_dr_c)} / {_fmt_inr(s_dr_p)}</td>"
-            f"<td style='font-weight:800;color:#ffffff;'>{_fmt_inr(s_med_c)} / {_fmt_inr(s_med_p)}</td>"
-            f"<td style='font-weight:800;color:#5eead4;'>{_fmt_inr(s_gtot)}</td>"
+            f"<td colspan='4' style='font-weight:800;color:var(--slgm-tbl-th-color);'>TOTAL ({len(disp_df)} Entries)</td>"
+            f"<td style='font-weight:800;color:var(--slgm-tbl-td-color);'>{_fmt_inr(s_dr_c)} / {_fmt_inr(s_dr_p)}</td>"
+            f"<td style='font-weight:800;color:var(--slgm-tbl-td-color);'>{_fmt_inr(s_med_c)} / {_fmt_inr(s_med_p)}</td>"
+            f"<td style='font-weight:800;color:var(--slgm-tbl-accent);'>{_fmt_inr(s_gtot)}</td>"
             "</tr></tfoot>"
         )
     elif tab_key.startswith("exp"):
@@ -3121,12 +3223,12 @@ def _build_unified_clean_table(disp_df: pd.DataFrame, tab_key: str, id_col: str)
             nts = str(r.get("notes", ""))
             rows_html.append(
                 f"<tr><td><b>{eid}</b></td><td>{dt}</td><td>{stf}</td><td>{cat}</td>"
-                f"<td style='font-weight:700;color:#5eead4;'>{amt}</td><td>{nts}</td></tr>"
+                f"<td style='font-weight:700;color:var(--slgm-tbl-accent);'>{amt}</td><td>{nts}</td></tr>"
             )
         tfoot_html = (
             "<tfoot><tr style='background:rgba(94,234,212,0.12);border-top:2px solid rgba(94,234,212,0.45);'>"
-            f"<td colspan='4' style='font-weight:800;color:#99f6e4;'>TOTAL ({len(disp_df)} Entries)</td>"
-            f"<td style='font-weight:800;color:#5eead4;'>{_fmt_inr(s_amt)}</td>"
+            f"<td colspan='4' style='font-weight:800;color:var(--slgm-tbl-th-color);'>TOTAL ({len(disp_df)} Entries)</td>"
+            f"<td style='font-weight:800;color:var(--slgm-tbl-accent);'>{_fmt_inr(s_amt)}</td>"
             "<td></td></tr></tfoot>"
         )
     else:
@@ -3160,17 +3262,17 @@ def _build_unified_clean_table(disp_df: pd.DataFrame, tab_key: str, id_col: str)
             ret = _fmt_inr(ret_n)
             rows_html.append(
                 f"<tr><td><b>{eid}</b></td><td>{dt}</td><td>{stf}</td><td>{opn}</td><td>{in_cu}</td>"
-                f"<td>{cout}</td><td>{act}</td><td style='font-weight:700;color:#5eead4;'>{ho}</td><td>{ret}</td></tr>"
+                f"<td>{cout}</td><td>{act}</td><td style='font-weight:700;color:var(--slgm-tbl-accent);'>{ho}</td><td>{ret}</td></tr>"
             )
         tfoot_html = (
             "<tfoot><tr style='background:rgba(94,234,212,0.12);border-top:2px solid rgba(94,234,212,0.45);'>"
-            f"<td colspan='3' style='font-weight:800;color:#99f6e4;'>TOTAL ({len(disp_df)} Entries)</td>"
-            f"<td style='font-weight:800;color:#ffffff;'>{_fmt_inr(s_opn)}</td>"
-            f"<td style='font-weight:800;color:#ffffff;'>{_fmt_inr(s_cin)} / {_fmt_inr(s_pin)}</td>"
-            f"<td style='font-weight:800;color:#ffffff;'>{_fmt_inr(s_cout)}</td>"
-            f"<td style='font-weight:800;color:#ffffff;'>{_fmt_inr(s_act)}</td>"
-            f"<td style='font-weight:800;color:#5eead4;'>{_fmt_inr(s_ho)}</td>"
-            f"<td style='font-weight:800;color:#ffffff;'>{_fmt_inr(s_ret)}</td>"
+            f"<td colspan='3' style='font-weight:800;color:var(--slgm-tbl-th-color);'>TOTAL ({len(disp_df)} Entries)</td>"
+            f"<td style='font-weight:800;color:var(--slgm-tbl-td-color);'>{_fmt_inr(s_opn)}</td>"
+            f"<td style='font-weight:800;color:var(--slgm-tbl-td-color);'>{_fmt_inr(s_cin)} / {_fmt_inr(s_pin)}</td>"
+            f"<td style='font-weight:800;color:var(--slgm-tbl-td-color);'>{_fmt_inr(s_cout)}</td>"
+            f"<td style='font-weight:800;color:var(--slgm-tbl-td-color);'>{_fmt_inr(s_act)}</td>"
+            f"<td style='font-weight:800;color:var(--slgm-tbl-accent);'>{_fmt_inr(s_ho)}</td>"
+            f"<td style='font-weight:800;color:var(--slgm-tbl-td-color);'>{_fmt_inr(s_ret)}</td>"
             "</tr></tfoot>"
         )
 
