@@ -428,16 +428,63 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# Apply explicit ui_theme override if toggled by user
+# Apply explicit ui_theme override if toggled by user (including Streamlit app container & iframe body)
 _ui_theme_mode = st.session_state.get("ui_theme", "auto")
 if _ui_theme_mode in ("light", "dark"):
+    _bg = "#ffffff" if _ui_theme_mode == "light" else "#0e1117"
+    _fg = "#0f172a" if _ui_theme_mode == "light" else "#f4f4f5"
+    _inp_bg = "#ffffff" if _ui_theme_mode == "light" else "#18181b"
+    _inp_bdr = "#cbd5e1" if _ui_theme_mode == "light" else "rgba(255,255,255,0.22)"
+    st.markdown(f"""
+    <style>
+        [data-testid="stAppViewContainer"], .stApp, .main {{
+            background-color: {_bg} !important;
+            color: {_fg} !important;
+        }}
+        .stTextInput input, .stTextArea textarea, .stNumberInput input,
+        div[data-baseweb="select"] > div, .stDateInput input {{
+            background-color: {_inp_bg} !important;
+            color: {_fg} !important;
+            border-color: {_inp_bdr} !important;
+        }}
+        .stButton>button, .stDownloadButton>button, [data-testid="stFormSubmitButton"]>button {{
+            color: {_fg} !important;
+        }}
+        .stButton>button[kind="primary"], [data-testid="stFormSubmitButton"]>button[kind="primary"] {{
+            color: #ffffff !important;
+        }}
+        .section-hdr-title, h1, h2, h3, h4, p, span, label, .stCaption, [data-testid="stCaptionContainer"] {{
+            color: {_fg} !important;
+        }}
+        .top-banner, .top-banner * {{
+            color: #ffffff !important;
+        }}
+        .banner-subtitle {{
+            color: #ccfbf1 !important;
+        }}
+    </style>
+    """, unsafe_allow_html=True)
     components.html(
         f"""
         <script>
         try {{
-            const root = window.parent.document.documentElement;
+            const pDoc = window.parent.document;
+            const root = pDoc.documentElement;
             root.setAttribute("data-theme", "{_ui_theme_mode}");
-            window.parent.document.body.setAttribute("data-theme", "{_ui_theme_mode}");
+            pDoc.body.setAttribute("data-theme", "{_ui_theme_mode}");
+            const appEl = pDoc.querySelector('[data-testid="stAppViewContainer"]');
+            if (appEl) {{
+                appEl.style.backgroundColor = "{_bg}";
+                appEl.style.color = "{_fg}";
+            }}
+            pDoc.querySelectorAll('iframe').forEach(ifr => {{
+                try {{
+                    const iDoc = ifr.contentDocument || ifr.contentWindow.document;
+                    if (iDoc && iDoc.body) {{
+                        iDoc.body.classList.toggle("dark-theme", "{_ui_theme_mode}" === "dark");
+                    }}
+                }} catch (e) {{}}
+            }});
         }} catch (e) {{}}
         </script>
         """,
@@ -1158,10 +1205,15 @@ if STATION_MODE == "reception":
 
     all_rx = st.session_state.get("rec_local_rx", [])
 
-    ru1, ru2, ru3 = st.columns([4.8, 1.4, 1.4])
+    ru1, ru_th, ru2, ru3 = st.columns([3.7, 1.1, 1.4, 1.4])
     with ru1:
         _r_user = st.session_state.get("staff_locked_user") or st.session_state.get("auth_user", "Reception")
         st.caption(f"Logged in: **{_r_user}** (RECEPTION) • Date: **{today_ist().strftime('%d-%m-%Y')}**")
+    with ru_th:
+        _cur_t_r = st.session_state.get("ui_theme", "auto")
+        if st.button("☀️ Light" if _cur_t_r == "dark" else "🌙 Dark", key="rec_theme_btn", use_container_width=True):
+            st.session_state["ui_theme"] = "light" if _cur_t_r == "dark" else "dark"
+            st.rerun()
     with ru2:
         if st.button("🔄 Refresh", key="rec_ref_btn", use_container_width=True):
             st.session_state["_remote_epoch"] = remote_epoch + 1
@@ -2027,12 +2079,18 @@ if STATION_MODE == "doctor":
                             {{ label: "Before Food", val: "Before Food" }},
                             {{ label: "IM", val: "IM" }},
                             {{ label: "IV", val: "IV" }},
+                            {{ label: "IM / IV", val: "IM / IV" }},
                             {{ label: "SOS", val: "SOS" }}
                         ];
 
                         function detectParentTheme() {{
                             try {{
                                 const pDoc = window.parent.document;
+                                const explicitTheme = pDoc.documentElement.getAttribute("data-theme") || pDoc.body.getAttribute("data-theme");
+                                if (explicitTheme === "light" || explicitTheme === "dark") {{
+                                    document.body.classList.toggle("dark-theme", explicitTheme === "dark");
+                                    return;
+                                }}
                                 const appEl = pDoc.querySelector('[data-testid="stAppViewContainer"]') || pDoc.body;
                                 const bg = window.parent.getComputedStyle(appEl).backgroundColor;
                                 const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
@@ -3434,11 +3492,16 @@ if prev_selected_tab == "4. Reports" and selected_tab != "4. Reports":
     st.session_state["owner_unlocked"] = False
 st.session_state["_prev_selected_tab"] = selected_tab
 
-_u_col, _r_col, _l_col = st.columns([5.2, 1.4, 1.4])
+_u_col, _th_col, _r_col, _l_col = st.columns([4.1, 1.1, 1.4, 1.4])
 with _u_col:
     _disp_user = st.session_state.get("staff_locked_user") or st.session_state.get("auth_user", "")
     _disp_role = "STAFF" if _is_strict_staff_session() else str(st.session_state.get("auth_role", "")).upper()
     st.caption(f"Logged in: **{_disp_user}** ({_disp_role})")
+with _th_col:
+    _cur_t_p = st.session_state.get("ui_theme", "auto")
+    if st.button("☀️ Light" if _cur_t_p == "dark" else "🌙 Dark", key="pharm_theme_btn", use_container_width=True):
+        st.session_state["ui_theme"] = "light" if _cur_t_p == "dark" else "dark"
+        st.rerun()
 with _r_col:
     if st.button("🔄 Sync", key="btn_sync_top", use_container_width=True, help="Reload latest data & Doctor Prescriptions from Google Sheets"):
         force_remote_reload()
