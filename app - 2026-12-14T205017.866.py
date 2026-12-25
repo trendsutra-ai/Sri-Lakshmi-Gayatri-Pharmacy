@@ -69,7 +69,7 @@ def _load_favicon():
     return "🏥"
 
 st.set_page_config(
-    page_title="Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals",
+    page_title="Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals (v4.7)",
     page_icon=_load_favicon(),
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -326,7 +326,6 @@ st.markdown("""
         padding: 8px 12px;
         margin-bottom: 8px;
     }
-    /* Ensure iframe height never collapses or overlaps Dr Fees below */
     iframe[title="streamlit_components_v1.html_v1"],
     div[data-testid="stHtml"] iframe {
         min-height: 315px !important;
@@ -428,6 +427,23 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+
+# Apply explicit ui_theme override if toggled by user
+_ui_theme_mode = st.session_state.get("ui_theme", "auto")
+if _ui_theme_mode in ("light", "dark"):
+    components.html(
+        f"""
+        <script>
+        try {{
+            const root = window.parent.document.documentElement;
+            root.setAttribute("data-theme", "{_ui_theme_mode}");
+            window.parent.document.body.setAttribute("data-theme", "{_ui_theme_mode}");
+        }} catch (e) {{}}
+        </script>
+        """,
+        height=0,
+    )
+
 # -----------------------------------------------------------------------------
 # 3. STATION ROUTING (?station=reception | ?station=doctor | ?station=pharmacy)
 # -----------------------------------------------------------------------------
@@ -457,15 +473,15 @@ logo_html = (
 
 if STATION_MODE == "reception":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "OP Registration & Vitals Desk"
+    _banner_sub = "OP Registration & Vitals Desk • v4.7"
     _pill_txt = "RECEPTION DESK"
 elif STATION_MODE == "doctor":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "Doctor Consultation"
+    _banner_sub = "Doctor Consultation • v4.7"
     _pill_txt = "DOCTOR DESK"
 else:
     _banner_title = "Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals"
-    _banner_sub = "Prescription Print • Dr Fees • OP Medicine Sale • Expenditure • Owner Handover"
+    _banner_sub = "Prescription Print • Dr Fees • OP Medicine Sale • Expenditure • Owner Handover (v4.7)"
     _pill_txt = "PHARMACY & COUNTER"
 
 st.markdown(f"""
@@ -596,13 +612,11 @@ def _fetch_remote_sheet_data(url: str, force_epoch: int):
     age_sec = now_ts - float(hub.get("last_fetched_ts", 0.0))
     need_refresh = (hub.get("data") is None) or (hub.get("epoch") != force_epoch) or (age_sec > 240)
 
-    # Instant return from shared RAM cache (0ms latency!) while refreshing silently in background
     if hub.get("data") is not None:
         if need_refresh:
             _trigger_bg_hub_refresh(url, force_epoch)
         return hub["data"]
 
-    # Ultra-fast 1.8s initial fetch so even older hospital PCs open immediately without hanging
     try:
         sess = _get_http_session()
         resp = sess.post(url, json={"action": "get_all_data"}, timeout=1.8, allow_redirects=True)
@@ -655,10 +669,8 @@ def _is_strict_staff_session() -> bool:
 
 def render_login_gate(station_label: str = "Pharmacy & Counter", allow_doctor_mode: bool = False):
     if st.session_state.get("auth_role") in ("staff", "owner"):
-        # Pre-warm background hub silently on login screen / post-login so data is ready
         return True
 
-    # Silently warm up backend cache while user enters PIN
     _trigger_bg_hub_refresh(APPS_SCRIPT_URL, int(st.session_state.get("_remote_epoch", 0)))
 
     _, mid_col, _ = st.columns([1.25, 1.5, 1.25])
@@ -818,7 +830,6 @@ def _build_mobile_responsive_table(headers: list, rows: list) -> str:
 
 # -----------------------------------------------------------------------------
 # 7. PRINTABLE PRESCRIPTION SLIP (Letterhead Ready — All 3 Desks Identical)
-#    Includes: Patient Name, Diagnosis, Complaints, Vitals, ℞, Bold Advice Divider
 # -----------------------------------------------------------------------------
 def _extract_rx_display_time(rx: dict) -> str:
     for fld in ("visit_time", "updated_at", "created_at"):
@@ -843,7 +854,6 @@ def _extract_rx_display_time(rx: dict) -> str:
 def render_letterhead_prescription_print(rx: dict):
     meds = _parse_medicines_list(rx.get("medicines_json", "[]"))
 
-    # Determine common days header above Timing (exclude STAT 1-day overrides when picking common days)
     common_days_hdr = str(rx.get("common_days", "") or "").strip()
     if not common_days_hdr and meds:
         non_stat_days = [
@@ -865,7 +875,6 @@ def render_letterhead_prescription_print(rx: dict):
             m_dose = html.escape(str(m.get("dosage", "")))
             m_days = str(m.get("days", "") or "").strip()
             m_food = str(m.get("food", "") or "").strip()
-            # Show line-specific days beside Timing ONLY if doctor set custom days different from common header (and not STAT)
             if m_days and common_days_hdr and m_days != common_days_hdr and m_dose.upper() != "STAT":
                 timing_cell = f"{m_food} ({m_days})" if m_food else m_days
             else:
@@ -1171,7 +1180,6 @@ if STATION_MODE == "reception":
 
     render_patient_rx_search_panel(all_rx, "reception")
 
-    # Doctor Forwarded Prescriptions Returned to Reception (Backup Print if Pharmacy Printer Down)
     doc_ready_at_rec = [
         r for r in all_rx
         if normalize_iso_date(r.get("date", "")) == today_s
@@ -1588,10 +1596,16 @@ if STATION_MODE == "doctor":
             return 9999
     waiting_list = sorted(waiting_list, key=_tok_sort)
 
-    du1, du2, du3 = st.columns([4.8, 1.4, 1.4])
+    du1, du_th, du2, du3 = st.columns([3.7, 1.1, 1.4, 1.4])
     with du1:
         _d_user = st.session_state.get("auth_user", DEFAULT_DOCTOR_NAME)
         st.caption(f"Logged in: **{_d_user}** • Date: **{today_ist().strftime('%d-%m-%Y')}**")
+    with du_th:
+        _cur_theme = st.session_state.get("ui_theme", "auto")
+        _th_lbl = "☀️ Light" if _cur_theme == "dark" else "🌙 Dark"
+        if st.button(_th_lbl, key="dr_theme_btn", use_container_width=True):
+            st.session_state["ui_theme"] = "light" if _cur_theme == "dark" else "dark"
+            st.rerun()
     with du2:
         if st.button("🔄 Refresh Queue", key="dr_ref_btn", use_container_width=True):
             st.session_state["_remote_epoch"] = remote_epoch + 1
@@ -1677,7 +1691,6 @@ if STATION_MODE == "doctor":
                 pt_rbs = st.text_input("RBS", value=str(selected_rx.get("rbs", "")) if selected_rx else "", placeholder="110", key=f"dr_rbs_{rx_key}")
             st.markdown('</div>', unsafe_allow_html=True)
 
-            # Diagnosis & Complaints Boxes between Vitals and Rx
             dc1, dc2 = st.columns(2)
             with dc1:
                 pt_diagnosis = st.text_area(
@@ -1699,7 +1712,6 @@ if STATION_MODE == "doctor":
             left_rx_col, right_adv_col = st.columns([3.45, 0.55])
             with left_rx_col:
                 st.markdown("#### ℞")
-                # Zero-lag client-side Rx Line Builder (Light + Dark Adaptive, English Labels, Common Days + Optional Line Days)
                 _rx_json_widget_key = f"dr_rx_json_payload_{rx_key}"
                 _init_payload_json = json.dumps({
                     "days": st.session_state[rx_days_key],
@@ -2006,7 +2018,9 @@ if STATION_MODE == "doctor":
                             {{ label: "Morning (1-0-0)", val: "1-0-0" }},
                             {{ label: "Night (0-0-1)", val: "0-0-1" }},
                             {{ label: "Afternoon (0-1-0)", val: "0-1-0" }},
-                            {{ label: "STAT", val: "STAT" }}
+                            {{ label: "STAT", val: "STAT" }},
+                            {{ label: "Weekly Once", val: "Weekly Once" }},
+                            {{ label: "Monthly Once", val: "Monthly Once" }}
                         ];
                         const TIMING_OPTS = [
                             {{ label: "After Food", val: "After Food" }},
@@ -2538,7 +2552,7 @@ if STATION_MODE == "doctor":
                             "Medicine / Inj Name": st.column_config.TextColumn("Medicine / Inj Name", width="large"),
                             "Dosage": st.column_config.SelectboxColumn(
                                 "Dosage",
-                                options=["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "1-1-0", "STAT", "BD", "TDS", "SOS"],
+                                options=["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "1-1-0", "STAT", "Weekly Once", "Monthly Once", "BD", "TDS", "SOS"],
                                 width="small",
                             ),
                             "Days": st.column_config.TextColumn("Days", width="small"),
@@ -3680,7 +3694,6 @@ if selected_tab == "1. Patient Counter":
             p_base = cnt_patient.strip()
             p_clean = f"{p_base} ({prefill_age})" if (prefill_age and f"({prefill_age})" not in p_base) else p_base
 
-            # Daily OP Count resets to 1 every day
             day_existing_cnt = 0
             if not df_counter.empty and "date" in df_counter.columns:
                 day_existing_cnt = int((df_counter["date"].apply(normalize_iso_date) == sel_iso).sum())
