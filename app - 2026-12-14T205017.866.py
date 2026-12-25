@@ -229,14 +229,54 @@ st.markdown("""
         margin: 0 !important;
     }
 
-    /* Unified Clean Table Styling for Both Mobile & Desktop */
+    /* Adaptive Light & Dark Theme CSS Variables for Full Clarity on Any PC */
+    :root {
+        --slgm-tbl-bg: #ffffff;
+        --slgm-tbl-border: #cbd5e1;
+        --slgm-tbl-th-bg: #e6f4f1;
+        --slgm-tbl-th-color: #0f766e;
+        --slgm-tbl-td-color: #0f172a;
+        --slgm-tbl-row-border: #e2e8f0;
+        --slgm-tbl-tfoot-bg: #f0fdfa;
+        --slgm-tbl-tfoot-lbl: #0f766e;
+        --slgm-tbl-accent: #0f766e;
+        --slgm-div-line: #cbd5e1;
+    }
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --slgm-tbl-bg: rgba(255, 255, 255, 0.025);
+            --slgm-tbl-border: rgba(94, 234, 212, 0.28);
+            --slgm-tbl-th-bg: rgba(15, 118, 110, 0.22);
+            --slgm-tbl-th-color: #5eead4;
+            --slgm-tbl-td-color: #f4f4f5;
+            --slgm-tbl-row-border: rgba(255, 255, 255, 0.08);
+            --slgm-tbl-tfoot-bg: rgba(94, 234, 212, 0.12);
+            --slgm-tbl-tfoot-lbl: #99f6e4;
+            --slgm-tbl-accent: #5eead4;
+            --slgm-div-line: rgba(255, 255, 255, 0.22);
+        }
+    }
+    [data-theme="dark"] {
+        --slgm-tbl-bg: rgba(255, 255, 255, 0.025);
+        --slgm-tbl-border: rgba(94, 234, 212, 0.28);
+        --slgm-tbl-th-bg: rgba(15, 118, 110, 0.22);
+        --slgm-tbl-th-color: #5eead4;
+        --slgm-tbl-td-color: #f4f4f5;
+        --slgm-tbl-row-border: rgba(255, 255, 255, 0.08);
+        --slgm-tbl-tfoot-bg: rgba(94, 234, 212, 0.12);
+        --slgm-tbl-tfoot-lbl: #99f6e4;
+        --slgm-tbl-accent: #5eead4;
+        --slgm-div-line: rgba(255, 255, 255, 0.22);
+    }
+
+    /* Unified Clean Table Styling for Both Mobile & Desktop (Light + Dark) */
     .slgm-tbl-scroll {
         width: 100%;
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
-        border: 1px solid rgba(94, 234, 212, 0.28);
+        border: 1px solid var(--slgm-tbl-border);
         border-radius: 10px;
-        background: rgba(255, 255, 255, 0.025);
+        background: var(--slgm-tbl-bg);
         margin-bottom: 8px;
     }
     .slgm-clean-table {
@@ -247,35 +287,51 @@ st.markdown("""
     .slgm-clean-table thead th {
         text-align: left;
         padding: 8px 10px;
-        color: #5eead4;
-        font-weight: 700;
-        background: rgba(15, 118, 110, 0.16);
-        border-bottom: 1px solid rgba(94, 234, 212, 0.28);
+        color: var(--slgm-tbl-th-color);
+        font-weight: 800;
+        background: var(--slgm-tbl-th-bg);
+        border-bottom: 1.5px solid var(--slgm-tbl-border);
         white-space: nowrap !important;
     }
     .slgm-clean-table tbody td {
         padding: 7px 10px;
-        color: #f4f4f5;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        color: var(--slgm-tbl-td-color);
+        border-bottom: 1px solid var(--slgm-tbl-row-border);
         white-space: nowrap !important;
+        font-weight: 600;
     }
     .slgm-clean-table tbody tr:last-child td {
         border-bottom: none;
     }
+    .slgm-clean-table tfoot tr {
+        background: var(--slgm-tbl-tfoot-bg) !important;
+        border-top: 2px solid var(--slgm-tbl-border) !important;
+    }
+    .slgm-clean-table tfoot td {
+        padding: 8px 10px;
+        color: var(--slgm-tbl-td-color) !important;
+    }
 
-    /* Doctor Prescription Vertical Split — Thick Visible Divider */
+    /* Doctor Prescription Vertical Split — Subtle Thin Line matching Rx line borders */
     .rx-vertical-split {
-        border-left: 3px solid #14b8a6;
-        padding-left: 14px;
-        min-height: 185px;
+        border-left: 1px solid var(--slgm-div-line);
+        padding-left: 12px;
+        min-height: 210px;
     }
     .vitals-strip {
-        background: rgba(15, 118, 110, 0.10);
-        border: 1px solid rgba(94, 234, 212, 0.30);
-        border-left: 4px solid #14b8a6;
+        background: rgba(15, 118, 110, 0.08);
+        border: 1px solid rgba(15, 118, 110, 0.28);
+        border-left: 3.5px solid #0f766e;
         border-radius: 10px;
         padding: 8px 12px;
         margin-bottom: 8px;
+    }
+    /* Ensure iframe height never collapses or overlaps Dr Fees below */
+    iframe[title="streamlit_components_v1.html_v1"],
+    div[data-testid="stHtml"] iframe {
+        min-height: 315px !important;
+        margin-bottom: 12px !important;
+        display: block !important;
     }
 
     /* Mobile-First Responsive Styling (<= 768px) */
@@ -546,10 +602,10 @@ def _fetch_remote_sheet_data(url: str, force_epoch: int):
             _trigger_bg_hub_refresh(url, force_epoch)
         return hub["data"]
 
-    # First-ever cold boot: fast 3.5s initial fetch so UI renders immediately without hanging
+    # Ultra-fast 1.8s initial fetch so even older hospital PCs open immediately without hanging
     try:
         sess = _get_http_session()
-        resp = sess.post(url, json={"action": "get_all_data"}, timeout=3.5, allow_redirects=True)
+        resp = sess.post(url, json={"action": "get_all_data"}, timeout=1.8, allow_redirects=True)
         parsed = _parse_api_response(resp)
         if isinstance(parsed, dict) and parsed.get("status") == "success":
             hub["data"] = parsed
@@ -787,20 +843,39 @@ def _extract_rx_display_time(rx: dict) -> str:
 def render_letterhead_prescription_print(rx: dict):
     meds = _parse_medicines_list(rx.get("medicines_json", "[]"))
 
+    # Determine common days header above Timing (exclude STAT 1-day overrides when picking common days)
+    common_days_hdr = str(rx.get("common_days", "") or "").strip()
+    if not common_days_hdr and meds:
+        non_stat_days = [
+            str(m.get("days", "") or "").strip()
+            for m in meds
+            if str(m.get("days", "") or "").strip() and str(m.get("dosage", "") or "").strip().upper() != "STAT"
+        ]
+        if non_stat_days:
+            from collections import Counter
+            common_days_hdr = Counter(non_stat_days).most_common(1)[0][0]
+        else:
+            first_d = next((str(m.get("days", "") or "").strip() for m in meds if str(m.get("days", "") or "").strip()), "")
+            common_days_hdr = first_d
+
     med_rows_html = ""
     if meds:
         for idx, m in enumerate(meds, start=1):
             m_name = html.escape(str(m.get("name", "")))
             m_dose = html.escape(str(m.get("dosage", "")))
-            m_days = html.escape(str(m.get("days", "")))
-            m_food = html.escape(str(m.get("food", "")))
+            m_days = str(m.get("days", "") or "").strip()
+            m_food = str(m.get("food", "") or "").strip()
+            # Show line-specific days beside Timing ONLY if doctor set custom days different from common header (and not STAT)
+            if m_days and common_days_hdr and m_days != common_days_hdr and m_dose.upper() != "STAT":
+                timing_cell = f"{m_food} ({m_days})" if m_food else m_days
+            else:
+                timing_cell = m_food
             med_rows_html += f"""
             <tr>
                 <td style="padding:6px 4px;">{idx}.</td>
                 <td style="padding:6px 4px; font-weight:700;">{m_name}</td>
                 <td style="padding:6px 4px;">{m_dose}</td>
-                <td style="padding:6px 4px;">{m_days}</td>
-                <td style="padding:6px 4px;">{m_food}</td>
+                <td style="padding:6px 4px;">{html.escape(timing_cell)}</td>
             </tr>
             """
 
@@ -875,8 +950,8 @@ def render_letterhead_prescription_print(rx: dict):
             display: flex; min-height: 220px;
             padding-top: 6px; padding-bottom: 8px;
         }}
-        .left-rx {{ width: 78%; padding-right: 12px; }}
-        .right-adv {{ width: 22%; border-left: 2.5px solid #0f172a; padding-left: 12px; }}
+        .left-rx {{ width: 82%; padding-right: 10px; }}
+        .right-adv {{ width: 18%; border-left: 1px solid #94a3b8; padding-left: 10px; }}
         table {{ width: 100%; border-collapse: collapse; font-size: 13.5px; color: #000000; }}
         thead tr {{ border-bottom: 1.5px solid #000000; }}
         th {{ text-align: left; padding: 5px 4px 6px 4px; font-size: 12.5px; color: #000000; font-weight: 800; }}
@@ -941,11 +1016,13 @@ def render_letterhead_prescription_print(rx: dict):
                     <table>
                         <thead>
                             <tr>
-                                <th style="width:7%;">#</th>
-                                <th style="width:41%;">Medicine / Inj Name</th>
-                                <th style="width:20%;">Dosage</th>
-                                <th style="width:14%;">Days</th>
-                                <th style="width:18%;">Timing</th>
+                                <th style="width:7%; vertical-align:bottom;">#</th>
+                                <th style="width:47%; vertical-align:bottom;">Medicine / Inj Name</th>
+                                <th style="width:21%; vertical-align:bottom;">Dosage</th>
+                                <th style="width:25%; vertical-align:bottom;">
+                                    {f'<div style="font-size:11.5px; font-weight:800; color:#0f766e; margin-bottom:2px;">{html.escape(common_days_hdr)}</div>' if common_days_hdr else ''}
+                                    <div>Timing</div>
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1619,10 +1696,10 @@ if STATION_MODE == "doctor":
                     key=f"dr_comp_{rx_key}",
                 )
 
-            left_rx_col, right_adv_col = st.columns([3.15, 0.85])
+            left_rx_col, right_adv_col = st.columns([3.45, 0.55])
             with left_rx_col:
                 st.markdown("#### ℞")
-                # Zero-lag client-side Rx Line Builder with Common Top Radio Buttons & Common Days
+                # Zero-lag client-side Rx Line Builder (Light + Dark Adaptive, English Labels, Common Days + Optional Line Days)
                 _rx_json_widget_key = f"dr_rx_json_payload_{rx_key}"
                 _init_payload_json = json.dumps({
                     "days": st.session_state[rx_days_key],
@@ -1655,11 +1732,63 @@ if STATION_MODE == "doctor":
                     <head>
                     <meta charset="utf-8">
                     <style>
+                        :root {{
+                            --bg-bar: #f0fdfa;
+                            --border-bar: #99f6e4;
+                            --lbl-color: #0f766e;
+                            --pill-bg: #ffffff;
+                            --pill-border: #cbd5e1;
+                            --pill-text: #0f172a;
+                            --pill-hover-bg: #ccfbf1;
+                            --pill-sel-bg: #0f766e;
+                            --pill-sel-border: #0f766e;
+                            --pill-sel-text: #ffffff;
+                            --dot-border: #64748b;
+                            --days-bg: #ffffff;
+                            --days-text: #0f172a;
+                            --row-border: #cbd5e1;
+                            --row-active-bg: #e6f4f1;
+                            --inp-text: #0f172a;
+                            --inp-placeholder: #94a3b8;
+                            --badge-bg: #f1f5f9;
+                            --badge-border: #94a3b8;
+                            --badge-text: #0f172a;
+                            --badge-empty-text: #64748b;
+                            --badge-empty-border: #cbd5e1;
+                            --add-bg: #f0fdfa;
+                            --add-text: #0f766e;
+                        }}
+                        body.dark-theme {{
+                            --bg-bar: rgba(15, 118, 110, 0.18);
+                            --border-bar: rgba(94, 234, 212, 0.38);
+                            --lbl-color: #5eead4;
+                            --pill-bg: #18181b;
+                            --pill-border: rgba(255,255,255,0.22);
+                            --pill-text: #f4f4f5;
+                            --pill-hover-bg: rgba(20, 184, 166, 0.22);
+                            --pill-sel-bg: #0f766e;
+                            --pill-sel-border: #5eead4;
+                            --pill-sel-text: #ffffff;
+                            --dot-border: #94a3b8;
+                            --days-bg: #18181b;
+                            --days-text: #ffffff;
+                            --row-border: rgba(255,255,255,0.16);
+                            --row-active-bg: rgba(20, 184, 166, 0.15);
+                            --inp-text: #ffffff;
+                            --inp-placeholder: rgba(255,255,255,0.38);
+                            --badge-bg: #27272a;
+                            --badge-border: rgba(94, 234, 212, 0.38);
+                            --badge-text: #ccfbf1;
+                            --badge-empty-text: rgba(255,255,255,0.42);
+                            --badge-empty-border: rgba(255,255,255,0.15);
+                            --add-bg: rgba(15, 118, 110, 0.22);
+                            --add-text: #5eead4;
+                        }}
                         * {{ box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }}
-                        body {{ margin: 0; padding: 2px 0; background: transparent; color: #f4f4f5; }}
+                        body {{ margin: 0; padding: 2px 2px 14px 2px; background: transparent; color: var(--inp-text); }}
                         .rx-top-bar {{
-                            background: rgba(15, 118, 110, 0.16);
-                            border: 1px solid rgba(94, 234, 212, 0.38);
+                            background: var(--bg-bar);
+                            border: 1px solid var(--border-bar);
                             border-radius: 10px;
                             padding: 8px 10px;
                             margin-bottom: 8px;
@@ -1668,47 +1797,47 @@ if STATION_MODE == "doctor":
                             display: flex;
                             flex-wrap: wrap;
                             align-items: center;
-                            gap: 6px;
+                            gap: 5px;
                             margin-bottom: 6px;
                         }}
                         .rx-bar-row:last-child {{ margin-bottom: 0; }}
                         .rx-grp-lbl {{
                             font-size: 11.5px;
                             font-weight: 800;
-                            color: #5eead4;
+                            color: var(--lbl-color);
                             text-transform: uppercase;
-                            margin-right: 2px;
+                            margin-right: 3px;
                             white-space: nowrap;
                         }}
                         .rx-radio-pill {{
                             display: inline-flex;
                             align-items: center;
                             gap: 4px;
-                            background: #18181b;
-                            border: 1px solid rgba(255,255,255,0.22);
+                            background: var(--pill-bg);
+                            border: 1px solid var(--pill-border);
                             border-radius: 7px;
                             padding: 4px 8px;
-                            font-size: 12.5px;
+                            font-size: 12px;
                             font-weight: 700;
-                            color: #f4f4f5;
+                            color: var(--pill-text);
                             cursor: pointer;
                             user-select: none;
-                            transition: all 0.12s ease;
+                            transition: all 0.1s ease;
                         }}
                         .rx-radio-pill:hover {{
                             border-color: #14b8a6;
-                            background: rgba(20, 184, 166, 0.18);
+                            background: var(--pill-hover-bg);
                         }}
                         .rx-radio-pill.selected {{
-                            background: #0f766e;
-                            border-color: #5eead4;
-                            color: #ffffff;
+                            background: var(--pill-sel-bg);
+                            border-color: var(--pill-sel-border);
+                            color: var(--pill-sel-text);
                         }}
                         .rx-radio-dot {{
-                            width: 11px;
-                            height: 11px;
+                            width: 10px;
+                            height: 10px;
                             border-radius: 50%;
-                            border: 2px solid #94a3b8;
+                            border: 2px solid var(--dot-border);
                             display: inline-block;
                         }}
                         .rx-radio-pill.selected .rx-radio-dot {{
@@ -1718,116 +1847,136 @@ if STATION_MODE == "doctor":
                         .days-box-wrap {{
                             display: inline-flex;
                             align-items: center;
-                            gap: 5px;
-                            background: #18181b;
-                            border: 1.5px solid #14b8a6;
+                            gap: 4px;
+                            background: var(--days-bg);
+                            border: 1.5px solid #0f766e;
                             border-radius: 7px;
                             padding: 3px 8px;
                             margin-left: auto;
                         }}
                         .days-box-wrap input {{
-                            width: 44px;
+                            width: 38px;
                             background: transparent;
                             border: none;
-                            color: #ffffff;
+                            color: var(--days-text);
                             font-weight: 800;
                             font-size: 13.5px;
                             text-align: center;
                             outline: none;
                         }}
                         .days-box-wrap span {{
-                            font-size: 12.5px;
-                            font-weight: 700;
-                            color: #5eead4;
+                            font-size: 12px;
+                            font-weight: 800;
+                            color: var(--lbl-color);
                         }}
                         .rx-line-row {{
                             display: flex;
                             align-items: center;
-                            gap: 7px;
-                            padding: 5px 8px;
+                            gap: 6px;
+                            padding: 5px 7px;
                             margin-bottom: 5px;
-                            border-bottom: 1px solid rgba(255,255,255,0.14);
+                            border-bottom: 1px solid var(--row-border);
                             border-radius: 7px;
-                            transition: background 0.12s ease;
+                            transition: background 0.1s ease;
                         }}
                         .rx-line-row.active-line {{
-                            background: rgba(20, 184, 166, 0.14);
+                            background: var(--row-active-bg);
                             border-bottom: 1.5px solid #14b8a6;
                         }}
                         .line-num {{
-                            width: 22px;
+                            width: 20px;
                             font-size: 12.5px;
                             font-weight: 800;
-                            color: #5eead4;
+                            color: var(--lbl-color);
                             text-align: center;
                             flex-shrink: 0;
                         }}
                         .med-inp {{
                             flex: 1 1 auto;
-                            min-width: 160px;
+                            min-width: 140px;
                             background: transparent;
                             border: none;
-                            border-bottom: 1px dashed rgba(255,255,255,0.28);
-                            color: #ffffff;
+                            border-bottom: 1px dashed var(--row-border);
+                            color: var(--inp-text);
                             font-size: 14px;
                             font-weight: 700;
-                            padding: 4px 6px;
+                            padding: 3px 5px;
                             outline: none;
                         }}
                         .med-inp:focus {{
-                            border-bottom: 1.5px solid #5eead4;
+                            border-bottom: 1.5px solid #14b8a6;
                         }}
                         .med-inp::placeholder {{
-                            color: rgba(255,255,255,0.35);
+                            color: var(--inp-placeholder);
                             font-weight: 400;
                             font-style: italic;
                         }}
                         .line-badges {{
                             display: inline-flex;
                             align-items: center;
-                            gap: 5px;
+                            gap: 4px;
                             flex-shrink: 0;
                         }}
                         .badge-chip {{
-                            background: #27272a;
-                            border: 1px solid rgba(94, 234, 212, 0.35);
-                            color: #ccfbf1;
-                            font-size: 12px;
+                            background: var(--badge-bg);
+                            border: 1px solid var(--badge-border);
+                            color: var(--badge-text);
+                            font-size: 11.5px;
                             font-weight: 700;
-                            padding: 3px 8px;
+                            padding: 3px 7px;
                             border-radius: 6px;
-                            min-width: 48px;
+                            min-width: 44px;
                             text-align: center;
                         }}
                         .badge-chip.empty {{
-                            color: rgba(255,255,255,0.32);
-                            border-color: rgba(255,255,255,0.12);
+                            color: var(--badge-empty-text);
+                            border-color: var(--badge-empty-border);
+                            font-weight: 500;
+                        }}
+                        .line-days-inp {{
+                            width: 52px;
+                            background: var(--badge-bg);
+                            border: 1px solid var(--badge-empty-border);
+                            color: var(--badge-text);
+                            font-size: 11.5px;
+                            font-weight: 700;
+                            padding: 3px 4px;
+                            border-radius: 6px;
+                            text-align: center;
+                            outline: none;
+                        }}
+                        .line-days-inp:focus {{
+                            border-color: #14b8a6;
+                        }}
+                        .line-days-inp::placeholder {{
+                            color: var(--badge-empty-text);
                             font-weight: 500;
                         }}
                         .del-line-btn {{
                             background: transparent;
                             border: none;
-                            color: #f87171;
+                            color: #ef4444;
                             font-size: 14px;
                             font-weight: 800;
                             cursor: pointer;
                             padding: 2px 5px;
                             border-radius: 5px;
                         }}
-                        .del-line-btn:hover {{ background: rgba(248, 113, 113, 0.15); }}
+                        .del-line-btn:hover {{ background: rgba(239, 68, 68, 0.14); }}
                         .add-line-btn {{
-                            margin-top: 4px;
-                            background: rgba(15, 118, 110, 0.22);
-                            border: 1px dashed #14b8a6;
-                            color: #5eead4;
-                            font-size: 13px;
+                            margin-top: 6px;
+                            margin-bottom: 4px;
+                            background: var(--add-bg);
+                            border: 1px dashed #0f766e;
+                            color: var(--add-text);
+                            font-size: 12.5px;
                             font-weight: 800;
                             padding: 5px 12px;
                             border-radius: 8px;
                             cursor: pointer;
                         }}
                         .add-line-btn:hover {{
-                            background: rgba(15, 118, 110, 0.38);
+                            background: #0f766e;
                             color: #ffffff;
                         }}
                     </style>
@@ -1836,7 +1985,7 @@ if STATION_MODE == "doctor":
                         <div class="rx-top-bar">
                             <div class="rx-bar-row">
                                 <span class="rx-grp-lbl">Dosage:</span>
-                                <div id="dosageRadios" style="display:inline-flex;flex-wrap:wrap;gap:5px;"></div>
+                                <div id="dosageRadios" style="display:inline-flex;flex-wrap:wrap;gap:4px;"></div>
                                 <div class="days-box-wrap" title="Common Days for all medicines">
                                     <input type="number" id="commonDaysInp" min="1" max="90" value="5" />
                                     <span id="daysSuffixLbl">Days</span>
@@ -1844,7 +1993,7 @@ if STATION_MODE == "doctor":
                             </div>
                             <div class="rx-bar-row">
                                 <span class="rx-grp-lbl">Timing / Route:</span>
-                                <div id="timingRadios" style="display:inline-flex;flex-wrap:wrap;gap:5px;"></div>
+                                <div id="timingRadios" style="display:inline-flex;flex-wrap:wrap;gap:4px;"></div>
                             </div>
                         </div>
                         <div id="rxLinesContainer"></div>
@@ -1852,26 +2001,42 @@ if STATION_MODE == "doctor":
 
                         <script>
                         const DOSAGE_OPTS = [
-                            {{ label: "3 పూటలా (1-1-1)", val: "1-1-1" }},
-                            {{ label: "2 పూటలా (1-0-1)", val: "1-0-1" }},
-                            {{ label: "ఉదయం (1-0-0)", val: "1-0-0" }},
-                            {{ label: "రాత్రి (0-0-1)", val: "0-0-1" }},
-                            {{ label: "మధ్యాహ్నం (0-1-0)", val: "0-1-0" }},
+                            {{ label: "Three Times (1-1-1)", val: "1-1-1" }},
+                            {{ label: "Two Times (1-0-1)", val: "1-0-1" }},
+                            {{ label: "Morning (1-0-0)", val: "1-0-0" }},
+                            {{ label: "Night (0-0-1)", val: "0-0-1" }},
+                            {{ label: "Afternoon (0-1-0)", val: "0-1-0" }},
                             {{ label: "STAT", val: "STAT" }}
                         ];
                         const TIMING_OPTS = [
                             {{ label: "After Food", val: "After Food" }},
-                            {{ label: "Before Food (పరగడుపున)", val: "Before Food" }},
+                            {{ label: "Before Food", val: "Before Food" }},
                             {{ label: "IM", val: "IM" }},
                             {{ label: "IV", val: "IV" }},
                             {{ label: "SOS", val: "SOS" }}
                         ];
 
+                        function detectParentTheme() {{
+                            try {{
+                                const pDoc = window.parent.document;
+                                const appEl = pDoc.querySelector('[data-testid="stAppViewContainer"]') || pDoc.body;
+                                const bg = window.parent.getComputedStyle(appEl).backgroundColor;
+                                const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+                                if (m) {{
+                                    const lum = 0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3]);
+                                    document.body.classList.toggle("dark-theme", lum < 128);
+                                    return;
+                                }}
+                            }} catch (e) {{}}
+                            const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+                            document.body.classList.toggle("dark-theme", prefersDark);
+                        }}
+
                         let state = {{ days: 5, lines: [
-                            {{ name: "", dosage: "", food: "" }},
-                            {{ name: "", dosage: "", food: "" }},
-                            {{ name: "", dosage: "", food: "" }},
-                            {{ name: "", dosage: "", food: "" }}
+                            {{ name: "", dosage: "", food: "", custom_days: "" }},
+                            {{ name: "", dosage: "", food: "", custom_days: "" }},
+                            {{ name: "", dosage: "", food: "", custom_days: "" }},
+                            {{ name: "", dosage: "", food: "", custom_days: "" }}
                         ] }};
                         try {{
                             const decoded = JSON.parse(atob("{_safe_init_b64}"));
@@ -1898,7 +2063,8 @@ if STATION_MODE == "doctor":
                         function resizeFrame() {{
                             try {{
                                 if (window.frameElement) {{
-                                    window.frameElement.style.height = (document.body.scrollHeight + 10) + "px";
+                                    const h = Math.max(295, document.body.scrollHeight + 14);
+                                    window.frameElement.style.height = h + "px";
                                 }}
                             }} catch (e) {{}}
                         }}
@@ -1987,8 +2153,21 @@ if STATION_MODE == "doctor":
                                 tBadge.className = "badge-chip" + (line.food ? "" : " empty");
                                 tBadge.textContent = line.food || "Timing";
 
+                                const cDaysInp = document.createElement("input");
+                                cDaysInp.type = "text";
+                                cDaysInp.className = "line-days-inp";
+                                cDaysInp.title = "Optional: Custom days for this medicine only (e.g. 10)";
+                                cDaysInp.placeholder = (state.days || 5) + "d";
+                                cDaysInp.value = line.custom_days || "";
+                                cDaysInp.onfocus = () => {{ activeLineIdx = idx; }};
+                                cDaysInp.oninput = (e) => {{
+                                    state.lines[idx].custom_days = e.target.value;
+                                    syncToStreamlit();
+                                }};
+
                                 badges.appendChild(dBadge);
                                 badges.appendChild(tBadge);
+                                badges.appendChild(cDaysInp);
 
                                 const delBtn = document.createElement("button");
                                 delBtn.type = "button";
@@ -2000,7 +2179,7 @@ if STATION_MODE == "doctor":
                                         state.lines.splice(idx, 1);
                                         if (activeLineIdx >= state.lines.length) activeLineIdx = state.lines.length - 1;
                                     }} else {{
-                                        state.lines[0] = {{ name: "", dosage: "", food: "" }};
+                                        state.lines[0] = {{ name: "", dosage: "", food: "", custom_days: "" }};
                                     }}
                                     renderAll();
                                     syncToStreamlit();
@@ -2021,7 +2200,7 @@ if STATION_MODE == "doctor":
                         }}
 
                         function addNewLine() {{
-                            state.lines.push({{ name: "", dosage: "", food: "" }});
+                            state.lines.push({{ name: "", dosage: "", food: "", custom_days: "" }});
                             activeLineIdx = state.lines.length - 1;
                             renderAll();
                             syncToStreamlit();
@@ -2035,17 +2214,22 @@ if STATION_MODE == "doctor":
                             const v = parseInt(e.target.value, 10);
                             state.days = (!isNaN(v) && v > 0) ? v : 5;
                             document.getElementById("daysSuffixLbl").textContent = (state.days === 1) ? "Day" : "Days";
+                            document.querySelectorAll(".line-days-inp").forEach(el => {{
+                                el.placeholder = state.days + "d";
+                            }});
                             syncToStreamlit();
                         }});
 
+                        detectParentTheme();
                         renderAll();
-                        window.addEventListener("load", () => {{ syncToStreamlit(); resizeFrame(); }});
-                        setTimeout(() => {{ syncToStreamlit(); resizeFrame(); }}, 120);
+                        setInterval(detectParentTheme, 1000);
+                        window.addEventListener("load", () => {{ detectParentTheme(); syncToStreamlit(); resizeFrame(); }});
+                        setTimeout(() => {{ detectParentTheme(); syncToStreamlit(); resizeFrame(); }}, 100);
                         </script>
                     </body>
                     </html>
                     """,
-                    height=265,
+                    height=315,
                     scrolling=False,
                 )
 
@@ -2054,14 +2238,14 @@ if STATION_MODE == "doctor":
                 st.markdown("#### 📝 Advice")
                 advice_notes = st.text_area(
                     "Advice",
-                    height=165,
-                    placeholder="• Drink plenty of water\n• Avoid spicy/oily food\n• Review after 5 days",
+                    height=220,
+                    placeholder="• CBC, RBS\n• X-Ray Chest\n• Review after 5 days",
                     key=f"dr_adv_{rx_key}",
                     label_visibility="collapsed",
                 )
                 st.markdown('</div>', unsafe_allow_html=True)
 
-            st.markdown("<hr style='margin:6px 0 8px 0;opacity:0.25;'>", unsafe_allow_html=True)
+            st.markdown("<hr style='margin:14px 0 10px 0;opacity:0.25;'>", unsafe_allow_html=True)
             fc1, fc2, fc3, fc4 = st.columns([1.1, 1.7, 1.2, 1.6])
             with fc1:
                 dr_fee_box = st.number_input("Dr Fees (₹)", min_value=0, step=50, value=250, key=f"dr_fee_box_{rx_key}")
@@ -2091,10 +2275,22 @@ if STATION_MODE == "doctor":
                     m_nm = str(row.get("name", "") or "").strip()
                     if m_nm:
                         m_dos = str(row.get("dosage", "") or "").strip()
+                        raw_cd = str(row.get("custom_days", "") or "").strip()
+                        if raw_cd:
+                            cd_digits = "".join(ch for ch in raw_cd if ch.isdigit())
+                            if cd_digits:
+                                d_num = int(cd_digits)
+                                line_days = f"{d_num} Day" if d_num == 1 else f"{d_num} Days"
+                            else:
+                                line_days = raw_cd
+                        elif m_dos == "STAT":
+                            line_days = "1 Day"
+                        else:
+                            line_days = _c_days_str
                         clean_meds.append({
                             "name": m_nm,
                             "dosage": m_dos,
-                            "days": "1 Day" if m_dos == "STAT" else _c_days_str,
+                            "days": line_days,
                             "food": str(row.get("food", "") or "").strip(),
                         })
                 tok_for_rx = selected_rx.get("token_no") if selected_rx else _next_token_for_date(all_rx, today_s)
@@ -2194,10 +2390,22 @@ if STATION_MODE == "doctor":
                 m_nm = str(row.get("name", "") or "").strip()
                 if m_nm:
                     m_dos = str(row.get("dosage", "") or "").strip()
+                    raw_cd = str(row.get("custom_days", "") or "").strip()
+                    if raw_cd:
+                        cd_digits = "".join(ch for ch in raw_cd if ch.isdigit())
+                        if cd_digits:
+                            d_num = int(cd_digits)
+                            line_days = f"{d_num} Day" if d_num == 1 else f"{d_num} Days"
+                        else:
+                            line_days = raw_cd
+                    elif m_dos == "STAT":
+                        line_days = "1 Day"
+                    else:
+                        line_days = _pr_days_str
                     live_meds.append({
                         "name": m_nm,
                         "dosage": m_dos,
-                        "days": "1 Day" if m_dos == "STAT" else _pr_days_str,
+                        "days": line_days,
                         "food": str(row.get("food", "") or "").strip(),
                     })
             live_tok = selected_rx.get("token_no") if selected_rx else (int(st.session_state.get(f"_local_max_tok_{today_s}", 0)) + 1)
@@ -2213,6 +2421,7 @@ if STATION_MODE == "doctor":
                 "rbs": pt_rbs.strip(),
                 "diagnosis": pt_diagnosis.strip(),
                 "complaints": pt_complaints.strip(),
+                "common_days": _pr_days_str,
                 "medicines_json": live_meds,
                 "advice_notes": advice_notes.strip(),
             })
