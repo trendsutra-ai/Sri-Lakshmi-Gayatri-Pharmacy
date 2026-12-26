@@ -2624,9 +2624,7 @@ if STATION_MODE == "doctor":
                     }
                     matched_info = next((v for k, v in _MED_INFO_DB.items() if k in _ql_low), None)
                     if _ask_topic == "App Usage Help":
-                        st.info("• Select a medicine from **Search Medicine** or **Quick Medicine Pick** to auto-fill Line 1, Line 2, etc.
-• Click a line and tap **Dosage** / **Timing** pills above.
-• Use the small right-hand box on any line to override **Days** for that specific medicine.")
+                        st.info("• Select a medicine from **Search Medicine** or **Quick Medicine Pick** to auto-fill Line 1, Line 2, etc.\n• Click a line and tap **Dosage** / **Timing** pills above.\n• Use the small right-hand box on any line to override **Days** for that specific medicine.")
                     elif _ask_topic == "Health Tips / Diet / Food Supplements":
                         st.info(f"**Diet & Lifestyle Guidance ({_q_txt}):** Advise adequate hydration (2.5–3 L/day unless fluid-restricted), small frequent home-cooked meals, avoiding spicy/oily foods and NSAIDs on an empty stomach, and adding B-complex / Vitamin D3 / Zinc supplements where clinically indicated.")
                     else:
