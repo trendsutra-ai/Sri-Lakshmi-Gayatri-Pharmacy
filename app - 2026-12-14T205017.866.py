@@ -56,6 +56,22 @@ _LOGO_CANDIDATES = [
     "logo.png", "logo.jpg", "logo.jpeg", "logo.webp",
 ]
 
+# -----------------------------------------------------------------------------
+# DEFAULT MEDICINES LIST (Alphabetical A-Z — Add new pharmacy medicines here)
+# -----------------------------------------------------------------------------
+DEFAULT_MEDICINES = sorted([
+    "Azithromycin 500",
+    "Cefixime 200",
+    "Ciftru CV",
+    "Dolo 650",
+    "Flixit DT",
+    "Naprosyn 250",
+    "Naprosyn 500",
+    "Nexpro Fast",
+    "Pantop 40",
+    "Sinarest",
+], key=lambda s: s.strip().lower())
+
 @st.cache_resource(show_spinner=False)
 def _load_favicon():
     for _logo_file in _LOGO_CANDIDATES:
@@ -69,7 +85,7 @@ def _load_favicon():
     return "🏥"
 
 st.set_page_config(
-    page_title="Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals (v4.7)",
+    page_title="Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals (v4.8)",
     page_icon=_load_favicon(),
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -232,15 +248,22 @@ st.markdown("""
     /* Adaptive Light & Dark Theme CSS Variables for Full Clarity on Any PC */
     :root {
         --slgm-tbl-bg: #ffffff;
-        --slgm-tbl-border: #cbd5e1;
+        --slgm-tbl-border: #475569;
         --slgm-tbl-th-bg: #e6f4f1;
         --slgm-tbl-th-color: #0f766e;
         --slgm-tbl-td-color: #0f172a;
-        --slgm-tbl-row-border: #e2e8f0;
+        --slgm-tbl-row-border: #94a3b8;
         --slgm-tbl-tfoot-bg: #f0fdfa;
         --slgm-tbl-tfoot-lbl: #0f766e;
         --slgm-tbl-accent: #0f766e;
-        --slgm-div-line: #cbd5e1;
+        --slgm-div-line: #475569;
+    }
+    .stTextInput input, .stTextArea textarea, .stNumberInput input,
+    div[data-baseweb="select"] > div, .stDateInput input {
+        border-width: 1.5px !important;
+    }
+    [data-testid="stVerticalBlockBorderWrapper"] > div {
+        border-width: 1.5px !important;
     }
     @media (prefers-color-scheme: dark) {
         :root {
@@ -436,18 +459,18 @@ if _ui_theme_mode in ("light", "dark"):
         _fg = "#0f172a"
         _muted = "#334155"
         _inp_bg = "#ffffff"
-        _inp_bdr = "#64748b"
+        _inp_bdr = "#334155"
         _btn_bg = "#ffffff"
-        _btn_bdr = "#94a3b8"
+        _btn_bdr = "#475569"
         _card_bg = "#ffffff"
         _radio_bg = "#e6f4f1"
         _radio_pill_bg = "#ffffff"
         _tbl_bg = "#ffffff"
-        _tbl_bdr = "#94a3b8"
+        _tbl_bdr = "#475569"
         _th_bg = "#e6f4f1"
         _th_fg = "#0f766e"
-        _row_bdr = "#e2e8f0"
-        _div_line = "#94a3b8"
+        _row_bdr = "#94a3b8"
+        _div_line = "#475569"
         _placeholder_fg = "#64748b"
     else:
         _bg = "#0b1117"
@@ -621,15 +644,15 @@ logo_html = (
 
 if STATION_MODE == "reception":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "OP Registration & Vitals Desk • v4.7"
+    _banner_sub = "OP Registration & Vitals Desk • v4.8"
     _pill_txt = "RECEPTION DESK"
 elif STATION_MODE == "doctor":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "Doctor Consultation • v4.7"
+    _banner_sub = "Doctor Consultation • v4.8"
     _pill_txt = "DOCTOR DESK"
 else:
     _banner_title = "Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals"
-    _banner_sub = "Prescription Print • Dr Fees • OP Medicine Sale • Expenditure • Owner Handover (v4.7)"
+    _banner_sub = "Prescription Print • Dr Fees • OP Medicine Sale • Expenditure • Owner Handover (v4.8)"
     _pill_txt = "PHARMACY & COUNTER"
 
 st.markdown(f"""
@@ -1862,9 +1885,46 @@ if STATION_MODE == "doctor":
                     key=f"dr_comp_{rx_key}",
                 )
 
+            _ask_panel_key = f"dr_ask_panel_open_{rx_key}"
+            _med_srch_key = f"dr_med_srch_txt_{rx_key}"
+            _med_sel_key = f"dr_med_srch_sel_{rx_key}"
+            _med_last_applied_key = f"dr_med_last_applied_{rx_key}"
+
+            # Ask Me button positioned neatly below Complaints box & directly above the Rx-level Search Bar
+            _ask_sp1, _ask_sp2 = st.columns([3.45, 0.95])
+            with _ask_sp2:
+                _ask_btn_clicked = st.form_submit_button("💬 Ask Me", use_container_width=True)
+
+            # Rx Header Row: Left = Rx symbol | Right = Medicine Search (aligned equal to Rx line)
+            rx_top_l, rx_top_r = st.columns([2.25, 1.75])
+            with rx_top_l:
+                st.markdown("#### ℞")
+            with rx_top_r:
+                _med_srch_q = st.text_input(
+                    "Search Medicine",
+                    placeholder="🔍 Search Medicine (type first letter, e.g. D, N)...",
+                    key=_med_srch_key,
+                    label_visibility="collapsed",
+                )
+                _all_meds_sorted = sorted(list(dict.fromkeys(DEFAULT_MEDICINES)), key=lambda s: s.strip().lower())
+                if _med_srch_q.strip():
+                    _ql = _med_srch_q.strip().lower()
+                    _starts = [m for m in _all_meds_sorted if m.lower().startswith(_ql)]
+                    _contains = [m for m in _all_meds_sorted if _ql in m.lower() and m not in _starts]
+                    _filtered_meds = _starts + _contains
+                else:
+                    _filtered_meds = _all_meds_sorted
+
+                _med_dropdown_opts = ["-- Select Medicine (Fills Next Empty Line) --"] + _filtered_meds
+                _chosen_med_opt = st.selectbox(
+                    "Select Medicine",
+                    _med_dropdown_opts,
+                    key=_med_sel_key,
+                    label_visibility="collapsed",
+                )
+
             left_rx_col, right_adv_col = st.columns([3.45, 0.55])
             with left_rx_col:
-                st.markdown("#### ℞")
                 _rx_json_widget_key = f"dr_rx_json_payload_{rx_key}"
                 _init_payload_json = json.dumps({
                     "days": st.session_state[rx_days_key],
@@ -1902,16 +1962,16 @@ if STATION_MODE == "doctor":
                             --border-bar: #99f6e4;
                             --lbl-color: #0f766e;
                             --pill-bg: #ffffff;
-                            --pill-border: #cbd5e1;
+                            --pill-border: #64748b;
                             --pill-text: #0f172a;
                             --pill-hover-bg: #ccfbf1;
                             --pill-sel-bg: #0f766e;
                             --pill-sel-border: #0f766e;
                             --pill-sel-text: #ffffff;
-                            --dot-border: #64748b;
+                            --dot-border: #475569;
                             --days-bg: #ffffff;
                             --days-text: #0f172a;
-                            --row-border: #cbd5e1;
+                            --row-border: #64748b;
                             --row-active-bg: #e6f4f1;
                             --inp-text: #0f172a;
                             --inp-placeholder: #94a3b8;
@@ -2148,6 +2208,14 @@ if STATION_MODE == "doctor":
                     </head>
                     <body>
                         <div class="rx-top-bar">
+                            <div class="rx-bar-row" style="justify-content:space-between; border-bottom:1px dashed var(--border-bar); padding-bottom:6px; margin-bottom:6px;">
+                                <span class="rx-grp-lbl">Quick Medicine Pick (A–Z):</span>
+                                <div style="display:inline-flex; align-items:center; gap:5px; flex:1; max-width:340px; position:relative;">
+                                    <input type="text" id="rxLiveMedSearch" placeholder="Type 1st letter (D, N, A...) to filter..." autocomplete="off"
+                                        style="width:100%; background:var(--days-bg); color:var(--days-text); border:1.5px solid #0f766e; border-radius:7px; padding:4px 8px; font-size:12.5px; font-weight:700; outline:none;" />
+                                    <div id="rxMedDropList" style="display:none; position:absolute; top:30px; left:0; right:0; max-height:165px; overflow-y:auto; background:var(--days-bg); border:1.5px solid #0f766e; border-radius:7px; z-index:9999; box-shadow:0 6px 16px rgba(0,0,0,0.22);"></div>
+                                </div>
+                            </div>
                             <div class="rx-bar-row">
                                 <span class="rx-grp-lbl">Dosage:</span>
                                 <div id="dosageRadios" style="display:inline-flex;flex-wrap:wrap;gap:4px;"></div>
@@ -2394,6 +2462,70 @@ if STATION_MODE == "doctor":
                             syncToStreamlit();
                         }});
 
+                        const MED_CATALOG = {json.dumps(sorted(list(dict.fromkeys(DEFAULT_MEDICINES)), key=lambda s: s.strip().lower()))};
+
+                        function fillNextMedicineLine(medName) {{
+                            if (!medName) return;
+                            let targetIdx = state.lines.findIndex(l => !(l.name || "").trim());
+                            if (targetIdx === -1) {{
+                                state.lines.push({{ name: medName, dosage: "", food: "", custom_days: "" }});
+                                targetIdx = state.lines.length - 1;
+                            }} else {{
+                                state.lines[targetIdx].name = medName;
+                            }}
+                            activeLineIdx = targetIdx;
+                            renderAll();
+                            syncToStreamlit();
+                        }}
+
+                        (function initLiveMedSearch() {{
+                            const sInp = document.getElementById("rxLiveMedSearch");
+                            const drop = document.getElementById("rxMedDropList");
+                            if (!sInp || !drop) return;
+
+                            function showMatches(qStr) {{
+                                const q = (qStr || "").trim().toLowerCase();
+                                let matches = [];
+                                if (!q) {{
+                                    matches = MED_CATALOG.slice();
+                                }} else {{
+                                    const starts = MED_CATALOG.filter(m => m.toLowerCase().startsWith(q));
+                                    const contains = MED_CATALOG.filter(m => m.toLowerCase().includes(q) && !starts.includes(m));
+                                    matches = starts.concat(contains);
+                                }}
+                                drop.innerHTML = "";
+                                if (matches.length === 0) {{
+                                    const emptyDiv = document.createElement("div");
+                                    emptyDiv.style.cssText = "padding:6px 10px; font-size:12px; opacity:0.7;";
+                                    emptyDiv.textContent = "No matching medicine";
+                                    drop.appendChild(emptyDiv);
+                                }} else {{
+                                    matches.forEach(m => {{
+                                        const item = document.createElement("div");
+                                        item.style.cssText = "padding:6px 10px; font-size:12.5px; font-weight:700; cursor:pointer; border-bottom:1px solid var(--row-border); color:var(--days-text);";
+                                        item.textContent = m;
+                                        item.onmouseenter = () => {{ item.style.background = "var(--pill-hover-bg)"; }};
+                                        item.onmouseleave = () => {{ item.style.background = "transparent"; }};
+                                        item.onmousedown = (ev) => {{
+                                            ev.preventDefault();
+                                            fillNextMedicineLine(m);
+                                            sInp.value = "";
+                                            drop.style.display = "none";
+                                        }};
+                                        drop.appendChild(item);
+                                    }});
+                                }}
+                                drop.style.display = "block";
+                                resizeFrame();
+                            }}
+
+                            sInp.addEventListener("focus", () => showMatches(sInp.value));
+                            sInp.addEventListener("input", (e) => showMatches(e.target.value));
+                            sInp.addEventListener("blur", () => {{
+                                setTimeout(() => {{ drop.style.display = "none"; resizeFrame(); }}, 150);
+                            }});
+                        }})();
+
                         detectParentTheme();
                         renderAll();
                         setInterval(detectParentTheme, 1000);
@@ -2429,6 +2561,79 @@ if STATION_MODE == "doctor":
                 dr_print_sub = st.form_submit_button("🖨️ Print Rx", use_container_width=True)
             with fc4:
                 dr_fwd_sub = st.form_submit_button("💊 Forward to Reception & Pharmacy", type="primary", use_container_width=True)
+
+        if _ask_btn_clicked:
+            st.session_state[_ask_panel_key] = not bool(st.session_state.get(_ask_panel_key, False))
+            st.rerun()
+
+        if _chosen_med_opt != "-- Select Medicine (Fills Next Empty Line) --" and st.session_state.get(_med_last_applied_key) != _chosen_med_opt:
+            st.session_state[_med_last_applied_key] = _chosen_med_opt
+            try:
+                _cur_state_obj = json.loads(str(rx_json_raw or "{}"))
+                _cur_lines_list = list(_cur_state_obj.get("lines") or st.session_state.get(rx_lines_key, []))
+                _cur_days_val = int(_cur_state_obj.get("days", st.session_state.get(rx_days_key, 5)) or 5)
+            except Exception:
+                _cur_lines_list = list(st.session_state.get(rx_lines_key, []))
+                _cur_days_val = int(st.session_state.get(rx_days_key, 5) or 5)
+            _placed_med = False
+            for _li_idx in range(len(_cur_lines_list)):
+                if not str(_cur_lines_list[_li_idx].get("name", "") or "").strip():
+                    _cur_lines_list[_li_idx]["name"] = _chosen_med_opt
+                    _placed_med = True
+                    break
+            if not _placed_med:
+                _cur_lines_list.append({"name": _chosen_med_opt, "dosage": "", "food": "", "custom_days": ""})
+            st.session_state[rx_lines_key] = _cur_lines_list
+            st.session_state[rx_days_key] = _cur_days_val
+            st.rerun()
+
+        if st.session_state.get(_ask_panel_key, False):
+            with st.container(border=True):
+                _ah1, _ah2 = st.columns([4.5, 1.0])
+                with _ah1:
+                    st.markdown("#### 💬 Ask Me — Doctor Desk Assistant")
+                with _ah2:
+                    if st.button("✖ Close", key=f"close_ask_me_{rx_key}", use_container_width=True):
+                        st.session_state[_ask_panel_key] = False
+                        st.rerun()
+                st.caption("Scope: (1) App usage help  •  (2) Medicine details & composition  •  (3) Health tips, diet & food supplements.")
+                _ask_topic = st.selectbox(
+                    "Topic",
+                    ["Medicine Details", "App Usage Help", "Health Tips / Diet / Food Supplements"],
+                    key=f"ask_topic_{rx_key}",
+                )
+                _ask_query = st.text_input(
+                    "Ask your question",
+                    placeholder="e.g. Dolo 650 composition & adult dose / How to add custom days / Diet for gastritis",
+                    key=f"ask_query_{rx_key}",
+                )
+                if _ask_query.strip():
+                    _q_txt = _ask_query.strip()
+                    _ql_low = _q_txt.lower()
+                    _MED_INFO_DB = {
+                        "azithromycin 500": "Macrolide antibiotic (Azithromycin 500 mg). Typically 1-0-0 (once daily) for 3–5 days; take 1 hr before or 2 hrs after food.",
+                        "cefixime 200": "3rd-gen Cephalosporin antibiotic (Cefixime 200 mg). Commonly 1-0-1 after food for 5 days.",
+                        "ciftru cv": "Cefpodoxime Proxetil + Clavulanic Acid combination antibiotic. Typically 1-0-1 after food.",
+                        "dolo 650": "Paracetamol 650 mg (antipyretic & analgesic). Standard adult dose: 1 tab SOS or 1-1-1 after food (max 3–4 g/day; caution in hepatic impairment).",
+                        "flixit dt": "Dispersible anti-inflammatory / analgesic tablet. Dissolve in water and take after food.",
+                        "naprosyn 250": "Naproxen 250 mg NSAID. Take strictly after food; avoid in active peptic ulcer or severe renal impairment.",
+                        "naprosyn 500": "Naproxen 500 mg NSAID. Usually 1-0-1 after food with gastroprotection if needed.",
+                        "nexpro fast": "Esomeprazole + Sodium Bicarbonate rapid-acting PPI. Best taken 30–60 mins before food (1-0-0 or 1-0-1).",
+                        "pantop 40": "Pantoprazole 40 mg PPI. Take 1-0-0 empty stomach (30 mins before breakfast).",
+                        "sinarest": "Paracetamol + Phenylephrine + Chlorpheniramine combination for cold/rhinitis. May cause mild drowsiness.",
+                    }
+                    matched_info = next((v for k, v in _MED_INFO_DB.items() if k in _ql_low), None)
+                    if _ask_topic == "App Usage Help":
+                        st.info("• Select a medicine from **Search Medicine** or **Quick Medicine Pick** to auto-fill Line 1, Line 2, etc.
+• Click a line and tap **Dosage** / **Timing** pills above.
+• Use the small right-hand box on any line to override **Days** for that specific medicine.")
+                    elif _ask_topic == "Health Tips / Diet / Food Supplements":
+                        st.info(f"**Diet & Lifestyle Guidance ({_q_txt}):** Advise adequate hydration (2.5–3 L/day unless fluid-restricted), small frequent home-cooked meals, avoiding spicy/oily foods and NSAIDs on an empty stomach, and adding B-complex / Vitamin D3 / Zinc supplements where clinically indicated.")
+                    else:
+                        if matched_info:
+                            st.success(f"**{_q_txt}:** {matched_info}")
+                        else:
+                            st.info(f"**{_q_txt}:** Confirm active salt composition, adult/pediatric mg/kg dosing, renal/hepatic adjustments, and drug allergies before prescribing.")
 
         if dr_print_sub:
             st.session_state[f"dr_live_print_open_{rx_key}"] = not bool(st.session_state.get(f"dr_live_print_open_{rx_key}", False))
