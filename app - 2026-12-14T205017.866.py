@@ -85,7 +85,7 @@ def _load_favicon():
     return "🏥"
 
 st.set_page_config(
-    page_title="Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals (v4.8)",
+    page_title="Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals (v4.9)",
     page_icon=_load_favicon(),
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -644,15 +644,15 @@ logo_html = (
 
 if STATION_MODE == "reception":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "OP Registration & Vitals Desk • v4.8"
+    _banner_sub = "OP Registration & Vitals Desk • v4.9"
     _pill_txt = "RECEPTION DESK"
 elif STATION_MODE == "doctor":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "Doctor Consultation • v4.8"
+    _banner_sub = "Doctor Consultation • v4.9"
     _pill_txt = "DOCTOR DESK"
 else:
     _banner_title = "Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals"
-    _banner_sub = "Prescription Print • Dr Fees • OP Medicine Sale • Expenditure • Owner Handover (v4.8)"
+    _banner_sub = "Prescription Print • Dr Fees • OP Medicine Sale • Expenditure • Owner Handover (v4.9)"
     _pill_txt = "PHARMACY & COUNTER"
 
 st.markdown(f"""
@@ -1886,42 +1886,13 @@ if STATION_MODE == "doctor":
                 )
 
             _ask_panel_key = f"dr_ask_panel_open_{rx_key}"
-            _med_srch_key = f"dr_med_srch_txt_{rx_key}"
-            _med_sel_key = f"dr_med_srch_sel_{rx_key}"
-            _med_last_applied_key = f"dr_med_last_applied_{rx_key}"
 
-            # Ask Me button positioned neatly below Complaints box & directly above the Rx-level Search Bar
-            _ask_sp1, _ask_sp2 = st.columns([3.45, 0.95])
-            with _ask_sp2:
-                _ask_btn_clicked = st.form_submit_button("💬 Ask Me", use_container_width=True)
-
-            # Rx Header Row: Left = Rx symbol | Right = Medicine Search (aligned equal to Rx line)
-            rx_top_l, rx_top_r = st.columns([2.25, 1.75])
+            # Compact single-row header: Left = ℞ | Right = Ask Me button (directly below Complaints)
+            rx_top_l, rx_top_r = st.columns([3.2, 0.8])
             with rx_top_l:
-                st.markdown("#### ℞")
+                st.markdown("<div style='font-size:1.25rem;font-weight:800;margin:2px 0 0 0;'>℞</div>", unsafe_allow_html=True)
             with rx_top_r:
-                _med_srch_q = st.text_input(
-                    "Search Medicine",
-                    placeholder="🔍 Search Medicine (type first letter, e.g. D, N)...",
-                    key=_med_srch_key,
-                    label_visibility="collapsed",
-                )
-                _all_meds_sorted = sorted(list(dict.fromkeys(DEFAULT_MEDICINES)), key=lambda s: s.strip().lower())
-                if _med_srch_q.strip():
-                    _ql = _med_srch_q.strip().lower()
-                    _starts = [m for m in _all_meds_sorted if m.lower().startswith(_ql)]
-                    _contains = [m for m in _all_meds_sorted if _ql in m.lower() and m not in _starts]
-                    _filtered_meds = _starts + _contains
-                else:
-                    _filtered_meds = _all_meds_sorted
-
-                _med_dropdown_opts = ["-- Select Medicine (Fills Next Empty Line) --"] + _filtered_meds
-                _chosen_med_opt = st.selectbox(
-                    "Select Medicine",
-                    _med_dropdown_opts,
-                    key=_med_sel_key,
-                    label_visibility="collapsed",
-                )
+                _ask_btn_clicked = st.form_submit_button("💬 Ask Me", use_container_width=True)
 
             left_rx_col, right_adv_col = st.columns([3.45, 0.55])
             with left_rx_col:
@@ -2016,7 +1987,7 @@ if STATION_MODE == "doctor":
                             border: 1px solid var(--border-bar);
                             border-radius: 10px;
                             padding: 8px 10px;
-                            margin-bottom: 8px;
+                            margin-bottom: 5px;
                         }}
                         .rx-bar-row {{
                             display: flex;
@@ -2305,7 +2276,7 @@ if STATION_MODE == "doctor":
                         function resizeFrame() {{
                             try {{
                                 if (window.frameElement) {{
-                                    const h = Math.max(295, document.body.scrollHeight + 14);
+                                    const h = Math.max(260, document.body.scrollHeight + 6);
                                     window.frameElement.style.height = h + "px";
                                 }}
                             }} catch (e) {{}}
@@ -2535,7 +2506,7 @@ if STATION_MODE == "doctor":
                     </body>
                     </html>
                     """,
-                    height=315,
+                    height=275,
                     scrolling=False,
                 )
 
@@ -2564,27 +2535,6 @@ if STATION_MODE == "doctor":
 
         if _ask_btn_clicked:
             st.session_state[_ask_panel_key] = not bool(st.session_state.get(_ask_panel_key, False))
-            st.rerun()
-
-        if _chosen_med_opt != "-- Select Medicine (Fills Next Empty Line) --" and st.session_state.get(_med_last_applied_key) != _chosen_med_opt:
-            st.session_state[_med_last_applied_key] = _chosen_med_opt
-            try:
-                _cur_state_obj = json.loads(str(rx_json_raw or "{}"))
-                _cur_lines_list = list(_cur_state_obj.get("lines") or st.session_state.get(rx_lines_key, []))
-                _cur_days_val = int(_cur_state_obj.get("days", st.session_state.get(rx_days_key, 5)) or 5)
-            except Exception:
-                _cur_lines_list = list(st.session_state.get(rx_lines_key, []))
-                _cur_days_val = int(st.session_state.get(rx_days_key, 5) or 5)
-            _placed_med = False
-            for _li_idx in range(len(_cur_lines_list)):
-                if not str(_cur_lines_list[_li_idx].get("name", "") or "").strip():
-                    _cur_lines_list[_li_idx]["name"] = _chosen_med_opt
-                    _placed_med = True
-                    break
-            if not _placed_med:
-                _cur_lines_list.append({"name": _chosen_med_opt, "dosage": "", "food": "", "custom_days": ""})
-            st.session_state[rx_lines_key] = _cur_lines_list
-            st.session_state[rx_days_key] = _cur_days_val
             st.rerun()
 
         if st.session_state.get(_ask_panel_key, False):
@@ -2624,7 +2574,7 @@ if STATION_MODE == "doctor":
                     }
                     matched_info = next((v for k, v in _MED_INFO_DB.items() if k in _ql_low), None)
                     if _ask_topic == "App Usage Help":
-                        st.info("• Select a medicine from **Search Medicine** or **Quick Medicine Pick** to auto-fill Line 1, Line 2, etc.\n• Click a line and tap **Dosage** / **Timing** pills above.\n• Use the small right-hand box on any line to override **Days** for that specific medicine.")
+                        st.info("• Pick a medicine from **Quick Medicine Pick (A–Z)** to auto-fill Line 1, Line 2, etc.\n• Click a line and tap **Dosage** / **Timing** pills above.\n• Use the small right-hand box on any line to override **Days** for that specific medicine.")
                     elif _ask_topic == "Health Tips / Diet / Food Supplements":
                         st.info(f"**Diet & Lifestyle Guidance ({_q_txt}):** Advise adequate hydration (2.5–3 L/day unless fluid-restricted), small frequent home-cooked meals, avoiding spicy/oily foods and NSAIDs on an empty stomach, and adding B-complex / Vitamin D3 / Zinc supplements where clinically indicated.")
                     else:
