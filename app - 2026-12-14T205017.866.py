@@ -59,58 +59,370 @@ _LOGO_CANDIDATES = [
 # -----------------------------------------------------------------------------
 # DEFAULT MEDICINES LIST (Alphabetical A-Z — Add new pharmacy medicines here)
 # -----------------------------------------------------------------------------
-DEFAULT_MEDICINES = sorted([
-    "Allegra 120",
-    "Amlokind-AT",
-    "Ascoril LS Syrup",
-    "Atorva 10",
-    "Augmentin 625 Duo",
-    "Azithromycin 500",
-    "Becosules Z",
-    "Cefixime 200",
-    "Cetrizine 10",
-    "Ciftru CV",
-    "Dolo 650",
-    "Drotin DS",
-    "Dynapar AQ Inj",
-    "Ecosprin 75",
-    "Emset Inj",
-    "Flixit DT",
-    "Glycomet-GP 2",
-    "Montair LC",
-    "Mucaine Gel",
-    "Naprosyn 250",
-    "Naprosyn 500",
-    "Naproxen 250",
-    "Naproxen 500",
-    "Nexpro Fast",
-    "Ondem MD 4",
-    "Pan 40",
-    "Pan-D",
-    "Pantop 40",
-    "Shelcal 500",
-    "Sinarest",
-    "Telma 40",
-], key=lambda s: s.strip().lower())
-
-@st.cache_resource(show_spinner=False)
-def _load_favicon():
-    for _logo_file in _LOGO_CANDIDATES:
-        if os.path.exists(_logo_file):
-            try:
-                with Image.open(_logo_file) as img:
-                    img.load()
-                    return img.copy()
-            except Exception:
-                pass
-    return "🏥"
-
-st.set_page_config(
-    page_title="Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals (v4.10)",
-    page_icon=_load_favicon(),
-    layout="wide",
-    initial_sidebar_state="collapsed",
-)
+DEFAULT_MEDICINES = [
+    "Tab, Acerus-P",
+    "Tab, Acerut-SP",
+    "Tab, Aciron 400",
+    "Tab, Aciron 800",
+    "Tab, Aldosmin 500 mg",
+    "Tab, Allegra 180 mg",
+    "Tab, Amaryl MV 2",
+    "Tab, Amlokind 5",
+    "Tab, Amlokind-AT",
+    "Tab, Amlot-2.5",
+    "Tab, Amlot-5",
+    "Tab, Amlot-AT",
+    "Tab, Amoxirut-CV 625 LB",
+    "Tab, Apixaban Eliquis 2.5 mg",
+    "Tab, Atim-800",
+    "Tab, Atorcam-10",
+    "Tab, Atorcam-20",
+    "Tab, Atorcam-40",
+    "Tab, Ativan 1 mg",
+    "Tab, Azilstate-40",
+    "Tab, Azulix DM 10/2/500",
+    "Tab, Benadon 40 mg",
+    "Tab, Benzonatate",
+    "Tab, Betacap TR 20",
+    "Tab, Betacap TR 40",
+    "Tab, Betacap TR 80",
+    "Tab, Bilastic-M",
+    "Tab, Calcimax Total",
+    "Tab, Calcirut-K27",
+    "Tab, Calcirut-MG K2-7",
+    "Tab, Calimac",
+    "Tab, Cam-D3 60000 IU",
+    "Tab, Caripill Tab",
+    "Tab, CefizA 200 LB",
+    "Tab, Cefob-250",
+    "Tab, Ceftru 200",
+    "Tab, Ceftru-CV",
+    "Tab, Cetina-100 DT",
+    "Tab, Ciliron-10",
+    "Tab, Cintodac",
+    "Tab, Cirrosam 400",
+    "Tab, Citicoline / Citicam-Plus",
+    "Tab, Claribest-250",
+    "Tab, Clonotril-0.25",
+    "Tab, Clonotril-0.5",
+    "Tab, Clopitab",
+    "Tab, Clopitab-CV 20",
+    "Tab, Coloprime-500",
+    "Tab, Combutol 1000",
+    "Tab, Combutol 600",
+    "Tab, CremaLax 10 mg",
+    "Tab, Ctdone-6.25",
+    "Tab, Cyclopam",
+    "Tab, Daflon 500 mg",
+    "Tab, Dapacam-5",
+    "Tab, Dapacam-10",
+    "Tab, Dapacam-V 10/100 SR",
+    "Tab, Dapajust GM 2",
+    "Tab, Dapawise-V 10/100",
+    "Tab, Davical-CT",
+    "Tab, Defrut-6",
+    "Tab, Digene",
+    "Tab, Dolo-650",
+    "Tab, Doxcise-LB",
+    "Tab, Dulcoflex",
+    "Tab, Dytor-10",
+    "Tab, Dytor-20",
+    "Tab, Dytor-5",
+    "Tab, Dytor Plus 5",
+    "Tab, Dytor Plus 10",
+    "Tab, Ecosprin-AV 75",
+    "Tab, Efcon-150",
+    "Tab, Empa-ORC-LN",
+    "Tab, Emparon 10",
+    "Tab, Emparon 25",
+    "Tab, Emparon-M 12.5/500",
+    "Tab, Encorate Chrono 500",
+    "Tab, Eofiz",
+    "Tab, Epraz-40",
+    "Tab, Epraz-RD",
+    "Tab, Esperal",
+    "Tab, Esorut-40",
+    "Tab, Febucam-40",
+    "Tab, Febrex Plus",
+    "Tab, Flexura D",
+    "Tab, Fluvir",
+    "Tab, Folvite 5 mg",
+    "Tab, Foracort Rotacaps 200",
+    "Tab, Forbet",
+    "Tab, Forecox",
+    "Tab, Gabapin NT 200",
+    "Tab, Gemer M1",
+    "Tab, Gemer M2",
+    "Tab, Gemer P2",
+    "Tab, Gemer Sita IR",
+    "Tab, Ginrut",
+    "Tab, Glizest-M",
+    "Tab, Glizest-M 40/500",
+    "Tab, Glycomet 250",
+    "Tab, Glycomet-GP 0.5",
+    "Tab, Glycomet-GP 1",
+    "Tab, Glycomet-GP 2",
+    "Tab, Glycomet-GP Forte",
+    "Tab, Glycomet-V 2/0.2",
+    "Tab, Glycomet-M3 Forte",
+    "Tab, Glycomet-M2 Forte",
+    "Tab, Glynase-MF",
+    "Tab, Grenil",
+    "Tab, Happi 20",
+    "Tab, Happi-D",
+    "Tab, HCQS-200",
+    "Tab, Histac 150",
+    "Tab, HypoNat-O 15",
+    "Tab, I Fem Plus",
+    "Tab, Iromac-FM",
+    "Tab, Iromac-XT",
+    "Tab, Istamet 50/500",
+    "Tab, Istamet G-IR 50/500/1",
+    "Tab, Istamet G-IR 50/500/2",
+    "Tab, Istamet G-IR 50/1000/1",
+    "Tab, Istamet G-IR 50/1000/2",
+    "Tab, Istavel 50 mg",
+    "Tab, Istavel 100 mg",
+    "Tab, Ivabrad 7.5",
+    "Tab, Ketorol-DT",
+    "Tab, L-Cin 500",
+    "Tab, Lasilactone 50",
+    "Tab, Lemcee-C 500",
+    "Tab, Levetex-500",
+    "Tab, Levetex-1000",
+    "Tab, Linaglite-5",
+    "Tab, Linorid-600",
+    "Tab, Livot-5",
+    "Tab, Livot-Plus",
+    "Tab, Livot-Plus Kid",
+    "Tab, LN Catch Trio",
+    "Tab, Lomotil / Loperamide",
+    "Tab, Lorsaid P 8",
+    "Tab, Lubrijoint OD",
+    "Tab, Lycorut",
+    "Tab, Macrozide-1500",
+    "Tab, Matzix CB",
+    "Tab, Medicort 4",
+    "Tab, Medicort 8",
+    "Tab, Meftal-Spas",
+    "Tab, Meganeuron OD+",
+    "Tab, Metlor-25",
+    "Tab, Metlor-50",
+    "Tab, Metrogyl 400",
+    "Tab, MetXL 25",
+    "Tab, MetXL 50",
+    "Tab, Montek LC",
+    "Tab, Mucofer 600",
+    "Tab, Myotan CT 40/12.5",
+    "Tab, Naproxen Sodium / Naprosyn 550 mg",
+    "Tab, Nefrowise",
+    "Tab, Neo-Mercazole 10",
+    "Tab, Nerwex-Plus",
+    "Tab, Nerzox-Plus",
+    "Tab, Neuro PNT",
+    "Tab, Neurobion Forte",
+    "Tab, Nex-Plus",
+    "Tab, Nexito LS",
+    "Tab, Nexpro-40",
+    "Tab, Nexpro Fast 40",
+    "Tab, Nexpro RD 40",
+    "Tab, Nicardia Retard 10",
+    "Tab, Nicardia Retard 20",
+    "Tab, Nicip",
+    "Tab, Nifeget-20",
+    "Tab, Nifurant-SR",
+    "Tab, Nitrocam 2.6 mg",
+    "Tab, Normaxin",
+    "Tab, Nurobeta 40/10",
+    "Tab, Olmac-20",
+    "Tab, Olmac-40",
+    "Tab, Olmac-20 H",
+    "Tab, Olmac-40 AM",
+    "Tab, Olmac-40 H",
+    "Tab, Ondem-MD 4",
+    "Tab, Oresheal D",
+    "Tab, Orsita-DM",
+    "Tab, Oxra 5 mg",
+    "Tab, Oxra 10 mg",
+    "Tab, Oxra-S",
+    "Tab, Palmostab",
+    "Tab, Pancreneed 25000",
+    "Tab, Pantop 40",
+    "Tab, Pantop-D",
+    "Tab, Phytorul-100",
+    "Tab, Piozest-15",
+    "Tab, Pregacam-MNT",
+    "Tab, Pregacam-NT",
+    "Tab, Pruvict 1",
+    "Tab, Pruvict 2",
+    "Tab, Pyzina 750",
+    "Tab, Qpen-25",
+    "Tab, Qutan-50",
+    "Tab, Rabirut-D",
+    "Tab, Rabirut-DSR",
+    "Tab, Razo-20",
+    "Tab, Razo-D",
+    "Tab, Razo-L",
+    "Tab, RemMag Plus",
+    "Tab, Revital Men",
+    "Tab, Revital Women",
+    "Tab, R-Cin 600",
+    "Tab, Rifaxon-400",
+    "Tab, Rosuron-10",
+    "Tab, Rosuron-EZ 10",
+    "Tab, Rosuron-F",
+    "Tab, Rosuvas 40",
+    "Tab, Rosuva Gold 10",
+    "Tab, Rozsee-Gold",
+    "Tab, Sgltr 100 mg",
+    "Tab, Shelcal 500",
+    "Tab, Shelcal CT",
+    "Tab, Shelcal HD",
+    "Tab, Shelcal XT",
+    "Tab, Sibelium 10 mg",
+    "Tab, Sinareset",
+    "Tab, Sitashine GM2",
+    "Tab, Sitawise-100",
+    "Tab, Sitawise-D 100/10",
+    "Tab, Sitawise-MG 50/500/2",
+    "Tab, Sitawise-MP 100/500/15 SR",
+    "Tab, Sodomac 500",
+    "Tab, Sodamix Forte 1000 mg",
+    "Tab, Sorbitrate 10",
+    "Tab, Stiloz-50",
+    "Tab, Stugeron 25 mg",
+    "Tab, Supradyn Daily",
+    "Tab, Tamfil DS",
+    "Tab, Tanfix 200",
+    "Tab, Telma 20",
+    "Tab, Telma H",
+    "Tab, Telmicam-40",
+    "Tab, Telmicam-CL",
+    "Tab, Telmicam-CM",
+    "Tab, Telmicam-H",
+    "Tab, Telmikind 20",
+    "Tab, Telmikind 40",
+    "Tab, Telmikind-AM",
+    "Tab, Telmikind-H",
+    "Tab, Telnyle LNB 50",
+    "Tab, Telkonol-20",
+    "Tab, TH-5G",
+    "Tab, Thyronorm 50 mcg",
+    "Tab, Thyronorm 75 mcg",
+    "Tab, Thyronorm 100 mcg",
+    "Tab, Thyronorm 125 mcg",
+    "Tab, Thyronorm 137 mcg",
+    "Tab, Thyronorm 150 mcg",
+    "Tab, Tonact-TG",
+    "Tab, Trabet-E",
+    "Tab, Trajenta 5 mg",
+    "Tab, Trubet-16",
+    "Tab, Trubet-24",
+    "Tab, Truace-RB",
+    "Tab, Truceb-200 SR",
+    "Tab, Trutam-D",
+    "Tab, Tryptomer 10 mg",
+    "Tab, Uniwise-500",
+    "Tab, Ursoclan-300",
+    "Tab, Valcivir-500",
+    "Tab, Vapocam",
+    "Tab, Vertin 16",
+    "Tab, Vildaron-M 50/500",
+    "Tab, Zacobal-G",
+    "Tab, Zacobal-OD",
+    "Tab, Zerodol-MR",
+    "Tab, Zerodol-TH4",
+    "Tab, Zincovit",
+    "Tab, Zolfresh 5",
+    "Tab, Zolfresh 10",
+    "Tab, Zoryl-1",
+    "Tab, Zoryl-M 1",
+    "Tab, Zoryl-M 2",
+    "Tab, Zytanix 5",
+    "Inj, Amiza-250",
+    "Inj, Amiza-500",
+    "Inj, Avil",
+    "Inj, Buscogast",
+    "Inj, Cefom-S",
+    "Inj, Ceftriaxone 500 mg",
+    "Inj, Ceftriaxone 1 g",
+    "Inj, Cort-S 100 mg",
+    "Inj, Dexona",
+    "Inj, Dypains-AQ",
+    "Inj, Lasix / Furosemide",
+    "Inj, Methyltar",
+    "Inj, Monocef 500 mg",
+    "Inj, Monocef 1 g",
+    "Inj, Ondet",
+    "Inj, Pantop 40 mg",
+    "Inj, Paracetamol 150 mg",
+    "Inj, Polybrion",
+    "Inj, Stemetil",
+    "Oint, Abonil Lotion",
+    "Oint, Candid-B Cream",
+    "Oint, Candid-V Gel",
+    "Oint, Debridace",
+    "Oint, Dewax Ear Drops",
+    "Oint, Fungimac Dusting Powder",
+    "Oint, Kenacort 0.1%",
+    "Oint, Macral-Plus Soap",
+    "Oint, Megaheal",
+    "Oint, Maxirut Eye Drops",
+    "Oint, Muprinep 10 g",
+    "Oint, Nasivion Nasal Spray",
+    "Oint, Permethrin & Cetrimide Lotion",
+    "Oint, Refresh Tears",
+    "Oint, Silverex Ionic",
+    "Oint, Soframycin",
+    "Oint, Sucrafil ANO",
+    "Oint, T-Bact 15 g",
+    "Oint, Tenovate GN",
+    "Oint, Thrombophob",
+    "Oint, Volini Gel",
+    "Oint, Volini Maxx Spray",
+    "Syp, Alvect",
+    "Syp, Aristozyme",
+    "Syp, Ascoril D Plus",
+    "Syp, Bayer's Tonic",
+    "Syp, Betonin",
+    "Syp, Bi-Lin",
+    "Syp, Broncuvex",
+    "Syp, Broxwer-LS",
+    "Syp, Camivit",
+    "Syp, Caripill Syrup",
+    "Syp, Cefiza Dry Syrup",
+    "Syp, Ceftru-DS",
+    "Syp, Citralka",
+    "Syp, Civraft",
+    "Syp, Codistar DC",
+    "Syp, Cofar-A",
+    "Syp, Cofar-B",
+    "Syp, Cremaffin Plus",
+    "Syp, Cyclopam",
+    "Syp, Dropizin SF",
+    "Syp, Duphalac",
+    "Syp, Enzypep-Plus",
+    "Syp, Febrex Plus",
+    "Syp, Fepanil-500",
+    "Syp, Flexon Suspension",
+    "Syp, Gaviscon Double Action",
+    "Syp, Hepamerz OA",
+    "Syp, Himcocid",
+    "Syp, K-Cit",
+    "Syp, Livot",
+    "Syp, Looz",
+    "Syp, Ondem",
+    "Syp, Polybion Active",
+    "Syp, Potklor",
+    "Syp, Pulmoclear Syrup",
+    "Syp, Rifajust",
+    "Syp, Shelcal Syrup",
+    "Syp, Sucrafil O Gel",
+    "Syp, Taxim-O",
+    "Syp, Taxim-O Forte",
+    "Syp, Zincovit Syrup",
+    "Syp, Zirom",
+]
 
 # -----------------------------------------------------------------------------
 # 2. CSS (Single-Line Banner Title + Compact Mobile-First UI + Dark Typed Text)
@@ -286,33 +598,6 @@ st.markdown("""
     [data-testid="stVerticalBlockBorderWrapper"] > div {
         border-width: 1.5px !important;
     }
-    @media (prefers-color-scheme: dark) {
-        :root {
-            --slgm-tbl-bg: rgba(255, 255, 255, 0.025);
-            --slgm-tbl-border: rgba(94, 234, 212, 0.28);
-            --slgm-tbl-th-bg: rgba(15, 118, 110, 0.22);
-            --slgm-tbl-th-color: #5eead4;
-            --slgm-tbl-td-color: #f4f4f5;
-            --slgm-tbl-row-border: rgba(255, 255, 255, 0.08);
-            --slgm-tbl-tfoot-bg: rgba(94, 234, 212, 0.12);
-            --slgm-tbl-tfoot-lbl: #99f6e4;
-            --slgm-tbl-accent: #5eead4;
-            --slgm-div-line: rgba(255, 255, 255, 0.22);
-        }
-    }
-    [data-theme="dark"] {
-        --slgm-tbl-bg: rgba(255, 255, 255, 0.025);
-        --slgm-tbl-border: rgba(94, 234, 212, 0.28);
-        --slgm-tbl-th-bg: rgba(15, 118, 110, 0.22);
-        --slgm-tbl-th-color: #5eead4;
-        --slgm-tbl-td-color: #f4f4f5;
-        --slgm-tbl-row-border: rgba(255, 255, 255, 0.08);
-        --slgm-tbl-tfoot-bg: rgba(94, 234, 212, 0.12);
-        --slgm-tbl-tfoot-lbl: #99f6e4;
-        --slgm-tbl-accent: #5eead4;
-        --slgm-div-line: rgba(255, 255, 255, 0.22);
-    }
-
     /* Unified Clean Table Styling for Both Mobile & Desktop (Light + Dark) */
     .slgm-tbl-scroll {
         width: 100%;
@@ -372,7 +657,6 @@ st.markdown("""
     }
     iframe[title="streamlit_components_v1.html_v1"],
     div[data-testid="stHtml"] iframe {
-        min-height: 315px !important;
         margin-bottom: 12px !important;
         display: block !important;
     }
@@ -472,169 +756,123 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# Apply explicit ui_theme override if toggled by user (including Streamlit app container & iframe body)
-_ui_theme_mode = st.session_state.get("ui_theme", "auto")
-if _ui_theme_mode in ("light", "dark"):
-    if _ui_theme_mode == "light":
-        _bg = "#f8fafc"
-        _fg = "#0f172a"
-        _muted = "#334155"
-        _inp_bg = "#ffffff"
-        _inp_bdr = "#334155"
-        _btn_bg = "#ffffff"
-        _btn_bdr = "#475569"
-        _card_bg = "#ffffff"
-        _radio_bg = "#e6f4f1"
-        _radio_pill_bg = "#ffffff"
-        _tbl_bg = "#ffffff"
-        _tbl_bdr = "#475569"
-        _th_bg = "#e6f4f1"
-        _th_fg = "#0f766e"
-        _row_bdr = "#94a3b8"
-        _div_line = "#475569"
-        _placeholder_fg = "#64748b"
-    else:
-        _bg = "#0b1117"
-        _fg = "#f1f5f9"
-        _muted = "#cbd5e1"
-        _inp_bg = "#131c26"
-        _inp_bdr = "#334155"
-        _btn_bg = "#16202c"
-        _btn_bdr = "#334155"
-        _card_bg = "#111922"
-        _radio_bg = "#122625"
-        _radio_pill_bg = "#16202c"
-        _tbl_bg = "#111922"
-        _tbl_bdr = "#2dd4bf"
-        _th_bg = "#132e2c"
-        _th_fg = "#5eead4"
-        _row_bdr = "#1e293b"
-        _div_line = "#334155"
-        _placeholder_fg = "#94a3b8"
+# Single light theme for every computer
+_bg = "#f8fafc"
+_fg = "#0f172a"
+_muted = "#334155"
+_inp_bg = "#ffffff"
+_inp_bdr = "#334155"
+_btn_bg = "#ffffff"
+_btn_bdr = "#475569"
+_card_bg = "#ffffff"
+_radio_bg = "#e6f4f1"
+_radio_pill_bg = "#ffffff"
+_tbl_bg = "#ffffff"
+_tbl_bdr = "#475569"
+_th_bg = "#e6f4f1"
+_th_fg = "#0f766e"
+_row_bdr = "#94a3b8"
+_div_line = "#475569"
+_placeholder_fg = "#64748b"
+st.markdown(f"""
+<style>
+    :root, [data-theme], body {{
+        --slgm-tbl-bg: {_tbl_bg} !important;
+        --slgm-tbl-border: {_tbl_bdr} !important;
+        --slgm-tbl-th-bg: {_th_bg} !important;
+        --slgm-tbl-th-color: {_th_fg} !important;
+        --slgm-tbl-td-color: {_fg} !important;
+        --slgm-tbl-row-border: {_row_bdr} !important;
+        --slgm-tbl-tfoot-bg: {_th_bg} !important;
+        --slgm-tbl-tfoot-lbl: {_th_fg} !important;
+        --slgm-tbl-accent: {_th_fg} !important;
+        --slgm-div-line: {_div_line} !important;
+    }}
+    [data-testid="stAppViewContainer"], .stApp, .main, section.main {{
+        background-color: {_bg} !important;
+        color: {_fg} !important;
+    }}
+    [data-testid="stVerticalBlockBorderWrapper"] > div {{
+        background-color: {_card_bg} !important;
+        border-color: {_inp_bdr} !important;
+    }}
+    .stTextInput input, .stTextArea textarea, .stNumberInput input,
+    div[data-baseweb="select"] > div, div[data-baseweb="select"] span,
+    .stDateInput input, [data-baseweb="input"] input {{
+        background-color: {_inp_bg} !important;
+        color: {_fg} !important;
+        -webkit-text-fill-color: {_fg} !important;
+        border-color: {_inp_bdr} !important;
+    }}
+    .stTextInput input::placeholder, .stTextArea textarea::placeholder,
+    .stNumberInput input::placeholder, .stDateInput input::placeholder {{
+        color: {_placeholder_fg} !important;
+        -webkit-text-fill-color: {_placeholder_fg} !important;
+        opacity: 0.85 !important;
+    }}
+    .stButton > button, .stDownloadButton > button, [data-testid="stFormSubmitButton"] > button {{
+        background-color: {_btn_bg} !important;
+        color: {_fg} !important;
+        -webkit-text-fill-color: {_fg} !important;
+        border: 1px solid {_btn_bdr} !important;
+    }}
+    .stButton > button *, .stDownloadButton > button *, [data-testid="stFormSubmitButton"] > button * {{
+        color: {_fg} !important;
+        -webkit-text-fill-color: {_fg} !important;
+    }}
+    .stButton > button[kind="primary"], [data-testid="stFormSubmitButton"] > button[kind="primary"] {{
+        background-color: #0f766e !important;
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+        border-color: #0f766e !important;
+    }}
+    .stButton > button[kind="primary"] *, [data-testid="stFormSubmitButton"] > button[kind="primary"] * {{
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+    }}
+    div[data-testid="stRadio"] div[role="radiogroup"] {{
+        background-color: {_radio_bg} !important;
+        border-color: {_inp_bdr} !important;
+    }}
+    div[data-testid="stRadio"] div[role="radiogroup"] label {{
+        background-color: {_radio_pill_bg} !important;
+        color: {_fg} !important;
+        -webkit-text-fill-color: {_fg} !important;
+    }}
+    [data-testid="stExpander"] summary, [data-testid="stExpander"] details {{
+        background-color: {_card_bg} !important;
+        color: {_fg} !important;
+        border-color: {_inp_bdr} !important;
+    }}
+    .section-hdr-title, h1, h2, h3, h4, p, span, label, .stCaption, [data-testid="stCaptionContainer"] {{
+        color: {_fg} !important;
+    }}
+    .vitals-strip {{
+        background-color: {_card_bg} !important;
+        border-color: #0f766e !important;
+    }}
+    .top-banner, .top-banner * {{
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+    }}
+    .banner-subtitle {{
+        color: #ccfbf1 !important;
+        -webkit-text-fill-color: #ccfbf1 !important;
+    }}
+</style>
+""", unsafe_allow_html=True)
 
-    st.markdown(f"""
-    <style>
-        :root, [data-theme], body {{
-            --slgm-tbl-bg: {_tbl_bg} !important;
-            --slgm-tbl-border: {_tbl_bdr} !important;
-            --slgm-tbl-th-bg: {_th_bg} !important;
-            --slgm-tbl-th-color: {_th_fg} !important;
-            --slgm-tbl-td-color: {_fg} !important;
-            --slgm-tbl-row-border: {_row_bdr} !important;
-            --slgm-tbl-tfoot-bg: {_th_bg} !important;
-            --slgm-tbl-tfoot-lbl: {_th_fg} !important;
-            --slgm-tbl-accent: {_th_fg} !important;
-            --slgm-div-line: {_div_line} !important;
-        }}
-        [data-testid="stAppViewContainer"], .stApp, .main, section.main {{
-            background-color: {_bg} !important;
-            color: {_fg} !important;
-        }}
-        [data-testid="stVerticalBlockBorderWrapper"] > div {{
-            background-color: {_card_bg} !important;
-            border-color: {_inp_bdr} !important;
-        }}
-        .stTextInput input, .stTextArea textarea, .stNumberInput input,
-        div[data-baseweb="select"] > div, div[data-baseweb="select"] span,
-        .stDateInput input, [data-baseweb="input"] input {{
-            background-color: {_inp_bg} !important;
-            color: {_fg} !important;
-            -webkit-text-fill-color: {_fg} !important;
-            border-color: {_inp_bdr} !important;
-        }}
-        .stTextInput input::placeholder, .stTextArea textarea::placeholder,
-        .stNumberInput input::placeholder, .stDateInput input::placeholder {{
-            color: {_placeholder_fg} !important;
-            -webkit-text-fill-color: {_placeholder_fg} !important;
-            opacity: 0.85 !important;
-        }}
-        .stButton > button, .stDownloadButton > button, [data-testid="stFormSubmitButton"] > button {{
-            background-color: {_btn_bg} !important;
-            color: {_fg} !important;
-            -webkit-text-fill-color: {_fg} !important;
-            border: 1px solid {_btn_bdr} !important;
-        }}
-        .stButton > button *, .stDownloadButton > button *, [data-testid="stFormSubmitButton"] > button * {{
-            color: {_fg} !important;
-            -webkit-text-fill-color: {_fg} !important;
-        }}
-        .stButton > button[kind="primary"], [data-testid="stFormSubmitButton"] > button[kind="primary"] {{
-            background-color: #0f766e !important;
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-            border-color: #0f766e !important;
-        }}
-        .stButton > button[kind="primary"] *, [data-testid="stFormSubmitButton"] > button[kind="primary"] * {{
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-        }}
-        div[data-testid="stRadio"] div[role="radiogroup"] {{
-            background-color: {_radio_bg} !important;
-            border-color: {_inp_bdr} !important;
-        }}
-        div[data-testid="stRadio"] div[role="radiogroup"] label {{
-            background-color: {_radio_pill_bg} !important;
-            color: {_fg} !important;
-            -webkit-text-fill-color: {_fg} !important;
-        }}
-        [data-testid="stExpander"] summary, [data-testid="stExpander"] details {{
-            background-color: {_card_bg} !important;
-            color: {_fg} !important;
-            border-color: {_inp_bdr} !important;
-        }}
-        .section-hdr-title, h1, h2, h3, h4, p, span, label, .stCaption, [data-testid="stCaptionContainer"] {{
-            color: {_fg} !important;
-        }}
-        .vitals-strip {{
-            background-color: {_card_bg} !important;
-            border-color: #0f766e !important;
-        }}
-        .top-banner, .top-banner * {{
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-        }}
-        .banner-subtitle {{
-            color: #ccfbf1 !important;
-            -webkit-text-fill-color: #ccfbf1 !important;
-        }}
-    </style>
-    """, unsafe_allow_html=True)
-    components.html(
-        f"""
-        <script>
-        (function() {{
-            const mode = "{_ui_theme_mode}";
-            const isDark = (mode === "dark");
-            try {{
-                const pDoc = window.parent.document;
-                pDoc.documentElement.setAttribute("data-theme", mode);
-                pDoc.body.setAttribute("data-theme", mode);
-                const appEl = pDoc.querySelector('[data-testid="stAppViewContainer"]');
-                if (appEl) {{
-                    appEl.style.backgroundColor = "{_bg}";
-                    appEl.style.color = "{_fg}";
-                }}
-                function syncAllIframes() {{
-                    pDoc.querySelectorAll("iframe").forEach(ifr => {{
-                        try {{
-                            const iDoc = ifr.contentDocument || (ifr.contentWindow && ifr.contentWindow.document);
-                            if (iDoc && iDoc.body) {{
-                                iDoc.documentElement.setAttribute("data-theme", mode);
-                                iDoc.body.setAttribute("data-theme", mode);
-                                iDoc.body.classList.toggle("dark-theme", isDark);
-                            }}
-                        }} catch (e) {{}}
-                    }});
-                }}
-                syncAllIframes();
-                setTimeout(syncAllIframes, 120);
-                setTimeout(syncAllIframes, 500);
-            }} catch (e) {{}}
-        }})();
-        </script>
-        """,
-        height=0,
-    )
+st.markdown("""
+<style>
+    :root { color-scheme: light; }
+    input::placeholder, textarea::placeholder { color:#94a3b8 !important; -webkit-text-fill-color:#94a3b8 !important; opacity:.6 !important; font-weight:400 !important; }
+    [data-testid="stAlert"] * { color:#0f172a !important; -webkit-text-fill-color:#0f172a !important; }
+    [data-baseweb="popover"] li, [data-baseweb="popover"] ul { background:#ffffff !important; color:#0f172a !important; }
+    [data-testid="stForm"] [data-testid="stHorizontalBlock"] { align-items:flex-start !important; }
+    [data-testid="stForm"] { background:#ffffff; border-radius:14px !important; box-shadow:0 4px 18px rgba(15,23,42,.07); }
+    .top-banner { box-shadow:0 6px 18px rgba(15,118,110,.25); }
+</style>
+""", unsafe_allow_html=True)
 
 # -----------------------------------------------------------------------------
 # 3. STATION ROUTING (?station=reception | ?station=doctor | ?station=pharmacy)
@@ -665,11 +903,11 @@ logo_html = (
 
 if STATION_MODE == "reception":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "OP Registration & Vitals Desk • v4.10"
+    _banner_sub = "OP Registration & Vitals Desk • v4.9"
     _pill_txt = "RECEPTION DESK"
 elif STATION_MODE == "doctor":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "Doctor Consultation • v4.10"
+    _banner_sub = "Doctor Consultation • v4.9"
     _pill_txt = "DOCTOR DESK"
 else:
     _banner_title = "Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals"
@@ -729,7 +967,7 @@ else:
 
 OWNER_PIN = str(st.secrets.get("OWNER_PIN", "1111")).strip()
 OWNER_NAME = str(st.secrets.get("OWNER_NAME", "Dr K.V.Ram Kumar")).strip()
-DEFAULT_DOCTOR_NAME = str(st.secrets.get("DEFAULT_DOCTOR_NAME", "DR. K V RAM KUMAR MD")).strip()
+DEFAULT_DOCTOR_NAME = str(st.secrets.get("DEFAULT_DOCTOR_NAME", "Dr K.V.Ram Kumar")).strip()
 
 @st.cache_resource(show_spinner=False)
 def _get_http_session():
@@ -811,7 +1049,7 @@ def _fetch_remote_sheet_data(url: str, force_epoch: int):
 
     try:
         sess = _get_http_session()
-        resp = sess.post(url, json={"action": "get_all_data"}, timeout=1.8, allow_redirects=True)
+        resp = sess.post(url, json={"action": "get_all_data"}, timeout=12, allow_redirects=True)
         parsed = _parse_api_response(resp)
         if isinstance(parsed, dict) and parsed.get("status") == "success":
             hub["data"] = parsed
@@ -953,31 +1191,51 @@ def render_login_gate(station_label: str = "Pharmacy & Counter", allow_doctor_mo
 
     st.stop()
 
-def _sync_medicine_master_to_backend(med_list: list):
-    if not APPS_SCRIPT_URL or not med_list:
-        return
-    payload = {
-        "action": "sync_medicine_master",
-        "medicines": [
-            {
-                "id": f"MED-{i+1:03d}",
-                "prefix": "Syp" if "syrup" in m.lower() or "gel" in m.lower() else ("Inj" if "inj" in m.lower() else "Tab"),
-                "brand": m,
-                "molecule": m,
-                "default_dosage": "1-0-1",
-                "default_timing": "After Food",
-                "default_duration": "5 Days",
-                "unit_price": 50.0,
-            }
-            for i, m in enumerate(med_list)
-        ],
-    }
-    threading.Thread(target=_sync_post_backend, args=(payload,), daemon=True).start()
-
 # -----------------------------------------------------------------------------
 # 6. DATE-BASED TOKEN & VITALS FORMATTING HELPERS
 # -----------------------------------------------------------------------------
-def _next_token_for_date(rx_list: list, target_date_str: str) -> int:
+def get_medicine_list() -> list:
+    """Saved list from the Google Sheet; the built-in list until the first edit."""
+    if "medicine_list" not in st.session_state:
+        hub = _get_shared_data_hub().get("data") or {}
+        rows = [f"{r.get('category', '')}, {r.get('name', '')}" for r in hub.get("medicines", []) if r.get("name")]
+        if not rows:
+            return sorted(DEFAULT_MEDICINES, key=str.lower)
+        st.session_state["medicine_list"] = rows
+    return sorted(st.session_state["medicine_list"], key=str.lower)
+
+def render_medicine_manager():
+    cats = ["Tab", "Syp", "Inj", "Oint"]
+    with st.expander("💊 Medicine List — Add / Edit / Delete"):
+        meds = get_medicine_list()
+        st.caption(f"Total medicines: {len(meds)}. Change the list before you start writing a prescription.")
+        pick = st.selectbox("Medicine", ["➕ Add new medicine"] + meds, key="med_pick")
+        is_new = pick.startswith("➕")
+        cat0, name0 = ("Tab", "") if is_new else pick.split(", ", 1)
+        c1, c2 = st.columns([1, 3])
+        cat = c1.selectbox("Type", cats, index=cats.index(cat0) if cat0 in cats else 0, key=f"med_cat_{pick}")
+        name = c2.text_input("Name", value=name0, key=f"med_name_{pick}").strip()
+        b1, b2 = st.columns(2)
+        save = b1.button("💾 Save", key="med_save", type="primary")
+        delete = b2.button("🗑️ Delete", key="med_del", disabled=is_new)
+        if not (save or delete):
+            return
+        new = f"{cat}, {name}"
+        if save and (not name or (new != pick and new.lower() in [m.lower() for m in meds])):
+            st.warning("Enter a new, unique medicine name.")
+            return
+        res = _sync_post_backend({
+            "action": "delete_medicine" if delete else "save_medicine",
+            "old": None if is_new else pick, "new": new,
+            "seed": DEFAULT_MEDICINES,
+        })
+        if res.get("status") == "success" and "medicines" in res:
+            st.session_state["medicine_list"] = [f"{r['category']}, {r['name']}" for r in res["medicines"]]
+            force_remote_reload()
+            st.rerun()
+        st.error("Not saved. Please update the Google Apps Script to v12. " + str(res.get("message", "")))
+
+def _next_token_for_date(rx_list: list, target_date_str: str, commit: bool = False) -> int:
     max_tok = 0
     t_iso = normalize_iso_date(target_date_str)
     for r in (rx_list or []):
@@ -991,7 +1249,8 @@ def _next_token_for_date(rx_list: list, target_date_str: str) -> int:
     local_key = f"_local_max_tok_{t_iso}"
     local_max = int(st.session_state.get(local_key, 0))
     nxt = max(max_tok, local_max) + 1
-    st.session_state[local_key] = nxt
+    if commit:  # only a saved patient uses up a token; previews must not
+        st.session_state[local_key] = nxt
     return nxt
 
 def _parse_medicines_list(raw_meds) -> list:
@@ -1257,6 +1516,9 @@ def render_letterhead_prescription_print(rx: dict):
                     <div style="font-size:13px; font-weight:600; line-height:1.45; color:#000000;">{advice_html}</div>
                 </div>
             </div>
+            <div style="margin-top:45px; display:flex; justify-content:flex-end; break-inside:avoid;">
+                <div style="border-top:1px solid #000; padding-top:4px; min-width:180px; text-align:center; font-size:13.5px; font-weight:800;">Dr. K V Ramkumar</div>
+            </div>
         </div>
     </body>
     </html>
@@ -1376,10 +1638,7 @@ if STATION_MODE == "reception":
         _r_user = st.session_state.get("staff_locked_user") or st.session_state.get("auth_user", "Reception")
         st.caption(f"Logged in: **{_r_user}** (RECEPTION) • Date: **{today_ist().strftime('%d-%m-%Y')}**")
     with ru_th:
-        _cur_t_r = st.session_state.get("ui_theme", "auto")
-        if st.button("☀️ Light" if _cur_t_r == "dark" else "🌙 Dark", key="rec_theme_btn", use_container_width=True):
-            st.session_state["ui_theme"] = "light" if _cur_t_r == "dark" else "dark"
-            st.rerun()
+        pass  # theme toggle removed
     with ru2:
         if st.button("🔄 Refresh", key="rec_ref_btn", use_container_width=True):
             st.session_state["_remote_epoch"] = remote_epoch + 1
@@ -1504,7 +1763,7 @@ if STATION_MODE == "reception":
             else:
                 st.session_state["_rec_last_sig"] = dedup_sig
                 st.session_state["_rec_last_ts"] = now_ts
-                assigned_tok = _next_token_for_date(all_rx, today_s)
+                assigned_tok = _next_token_for_date(all_rx, today_s, commit=True)
                 new_item = {
                     "entry_id": f"RX-{today_s.replace('-', '')}-{assigned_tok}",
                     "token_no": assigned_tok,
@@ -1819,11 +2078,7 @@ if STATION_MODE == "doctor":
         _d_user = st.session_state.get("auth_user", DEFAULT_DOCTOR_NAME)
         st.caption(f"Logged in: **{_d_user}** • Date: **{today_ist().strftime('%d-%m-%Y')}**")
     with du_th:
-        _cur_theme = st.session_state.get("ui_theme", "auto")
-        _th_lbl = "☀️ Light" if _cur_theme == "dark" else "🌙 Dark"
-        if st.button(_th_lbl, key="dr_theme_btn", use_container_width=True):
-            st.session_state["ui_theme"] = "light" if _cur_theme == "dark" else "dark"
-            st.rerun()
+        pass  # theme toggle removed
     with du2:
         if st.button("🔄 Refresh Queue", key="dr_ref_btn", use_container_width=True):
             st.session_state["_remote_epoch"] = remote_epoch + 1
@@ -1844,6 +2099,7 @@ if STATION_MODE == "doctor":
             st.rerun()
 
     render_patient_rx_search_panel(all_rx, "doctor")
+    render_medicine_manager()
 
     if st.session_state.get("_dr_last_fwd_msg"):
         st.success(st.session_state.pop("_dr_last_fwd_msg"))
@@ -2265,27 +2521,7 @@ if STATION_MODE == "doctor":
                             {{ label: "SOS", val: "SOS" }}
                         ];
 
-                        function detectParentTheme() {{
-                            try {{
-                                const pDoc = window.parent.document;
-                                const explicitTheme = pDoc.documentElement.getAttribute("data-theme") || pDoc.body.getAttribute("data-theme");
-                                if (explicitTheme === "light" || explicitTheme === "dark") {{
-                                    document.body.classList.toggle("dark-theme", explicitTheme === "dark");
-                                    document.body.style.backgroundColor = (explicitTheme === "dark") ? "#111922" : "#ffffff";
-                                    return;
-                                }}
-                                const appEl = pDoc.querySelector('[data-testid="stAppViewContainer"]') || pDoc.body;
-                                const bg = window.parent.getComputedStyle(appEl).backgroundColor;
-                                const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-                                if (m) {{
-                                    const lum = 0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3]);
-                                    document.body.classList.toggle("dark-theme", lum < 128);
-                                    return;
-                                }}
-                            }} catch (e) {{}}
-                            const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-                            document.body.classList.toggle("dark-theme", prefersDark);
-                        }}
+                        function detectParentTheme() {{ document.body.classList.remove("dark-theme"); document.body.style.backgroundColor = "#ffffff"; }}
 
                         let state = {{ days: 5, lines: [
                             {{ name: "", dosage: "", food: "", custom_days: "" }},
@@ -2319,7 +2555,11 @@ if STATION_MODE == "doctor":
                             try {{
                                 if (window.frameElement) {{
                                     const h = Math.max(260, document.body.scrollHeight + 6);
-                                    window.frameElement.style.height = h + "px";
+                                    const fr = window.frameElement;
+                                    fr.style.height = h + "px";
+                                    fr.setAttribute("height", h);
+                                    const box = fr.closest('[data-testid="stElementContainer"]') || fr.parentElement;
+                                    if (box) {{ box.style.height = "auto"; box.style.flex = "0 0 auto"; }}
                                 }}
                             }} catch (e) {{}}
                         }}
@@ -2354,6 +2594,21 @@ if STATION_MODE == "doctor":
                                     syncToStreamlit();
                                 }};
                                 tWrap.appendChild(pill);
+                            }});
+                            const ml = document.createElement("span");
+                            ml.className = "rx-grp-lbl"; ml.style.marginLeft = "8px"; ml.textContent = "Syrup:";
+                            tWrap.appendChild(ml);
+                            ["5 ml", "10 ml", "15 ml", "20 ml"].forEach(v => {{
+                                const b = document.createElement("div");
+                                b.className = "rx-radio-pill" + (curLine.ml === v ? " selected" : "");
+                                b.textContent = v;
+                                b.onclick = () => {{
+                                    const ln = state.lines[activeLineIdx];
+                                    if (!ln) return;
+                                    ln.ml = (ln.ml === v) ? "" : v;
+                                    renderAll(); syncToStreamlit();
+                                }};
+                                tWrap.appendChild(b);
                             }});
 
                             const daysInp = document.getElementById("commonDaysInp");
@@ -2402,7 +2657,7 @@ if STATION_MODE == "doctor":
 
                                 const dBadge = document.createElement("span");
                                 dBadge.className = "badge-chip" + (line.dosage ? "" : " empty");
-                                dBadge.textContent = line.dosage || "Dosage";
+                                dBadge.textContent = [line.ml, line.dosage].filter(Boolean).join(" · ") || "Dosage";
 
                                 const tBadge = document.createElement("span");
                                 tBadge.className = "badge-chip" + (line.food ? "" : " empty");
@@ -2413,7 +2668,14 @@ if STATION_MODE == "doctor":
                                 cDaysInp.className = "line-days-inp";
                                 cDaysInp.title = "Optional: Custom days for this medicine only (e.g. 10)";
                                 cDaysInp.placeholder = (state.days || 5) + "d";
+                                const unit = line.dosage === "Weekly Once" ? "weeks" : (line.dosage === "Monthly Once" ? "months" : "");
                                 cDaysInp.value = line.custom_days || "";
+                                if (unit) {{
+                                    cDaysInp.placeholder = unit + "?";
+                                    cDaysInp.title = "How many " + unit + "?";
+                                    cDaysInp.style.width = "70px";
+                                    cDaysInp.style.borderColor = "#0f766e";
+                                }}
                                 cDaysInp.onfocus = () => {{ activeLineIdx = idx; }};
                                 cDaysInp.oninput = (e) => {{
                                     state.lines[idx].custom_days = e.target.value;
@@ -2423,6 +2685,11 @@ if STATION_MODE == "doctor":
                                 badges.appendChild(dBadge);
                                 badges.appendChild(tBadge);
                                 badges.appendChild(cDaysInp);
+                                if (unit) {{
+                                    const u = document.createElement("span");
+                                    u.textContent = unit; u.style.cssText = "font-size:11.5px;font-weight:800;color:#0f766e;";
+                                    badges.appendChild(u);
+                                }}
 
                                 const delBtn = document.createElement("button");
                                 delBtn.type = "button";
@@ -2470,12 +2737,12 @@ if STATION_MODE == "doctor":
                             state.days = (!isNaN(v) && v > 0) ? v : 5;
                             document.getElementById("daysSuffixLbl").textContent = (state.days === 1) ? "Day" : "Days";
                             document.querySelectorAll(".line-days-inp").forEach(el => {{
-                                el.placeholder = state.days + "d";
+                                if (!el.title.startsWith("How many")) el.placeholder = state.days + "d";
                             }});
                             syncToStreamlit();
                         }});
 
-                        const MED_CATALOG = {json.dumps(sorted(list(dict.fromkeys(DEFAULT_MEDICINES)), key=lambda s: s.strip().lower()))};
+                        const MED_CATALOG = {json.dumps(get_medicine_list()).replace("</", "<\\/")};
 
                         function fillNextMedicineLine(medName) {{
                             if (!medName) return;
@@ -2502,7 +2769,8 @@ if STATION_MODE == "doctor":
                                 if (!q) {{
                                     matches = MED_CATALOG.slice();
                                 }} else {{
-                                    const starts = MED_CATALOG.filter(m => m.toLowerCase().startsWith(q));
+                                    const bare = m => m.toLowerCase().replace(/^(tab|inj|oint|syp), /, "");
+                                    const starts = MED_CATALOG.filter(m => bare(m).startsWith(q) || m.toLowerCase().startsWith(q));
                                     const contains = MED_CATALOG.filter(m => m.toLowerCase().includes(q) && !starts.includes(m));
                                     matches = starts.concat(contains);
                                 }}
@@ -2541,7 +2809,7 @@ if STATION_MODE == "doctor":
 
                         detectParentTheme();
                         renderAll();
-                        setInterval(detectParentTheme, 1000);
+                        if (window.ResizeObserver) new ResizeObserver(resizeFrame).observe(document.body);
                         window.addEventListener("load", () => {{ detectParentTheme(); syncToStreamlit(); resizeFrame(); }});
                         setTimeout(() => {{ detectParentTheme(); syncToStreamlit(); resizeFrame(); }}, 100);
                         </script>
@@ -2645,7 +2913,14 @@ if STATION_MODE == "doctor":
                     if m_nm:
                         m_dos = str(row.get("dosage", "") or "").strip()
                         raw_cd = str(row.get("custom_days", "") or "").strip()
-                        if raw_cd:
+                        unit = {"Weekly Once": "Week", "Monthly Once": "Month"}.get(m_dos)
+                        m_ml = str(row.get("ml", "") or "").strip()
+                        if m_ml:
+                            m_dos = f"{m_dos} ({m_ml})" if m_dos else m_ml
+                        if unit:
+                            u_num = int("".join(ch for ch in raw_cd if ch.isdigit()) or (4 if unit == "Week" else 1))
+                            line_days = f"{u_num} {unit}" + ("" if u_num == 1 else "s")
+                        elif raw_cd:
                             cd_digits = "".join(ch for ch in raw_cd if ch.isdigit())
                             if cd_digits:
                                 d_num = int(cd_digits)
@@ -2662,7 +2937,7 @@ if STATION_MODE == "doctor":
                             "days": line_days,
                             "food": str(row.get("food", "") or "").strip(),
                         })
-                tok_for_rx = selected_rx.get("token_no") if selected_rx else _next_token_for_date(all_rx, today_s)
+                tok_for_rx = selected_rx.get("token_no") if selected_rx else _next_token_for_date(all_rx, today_s, commit=True)
                 dr_payload = {
                     "action": "doctor_forward_pharmacy",
                     "entry_id": str(selected_rx.get("entry_id", "")) if selected_rx else "",
@@ -3092,22 +3367,6 @@ def _bg_post_worker(url: str, payload: dict):
     try:
         sess = _get_http_session()
         sess.post(url, json=payload, timeout=14, allow_redirects=True)
-        sheet_target = payload.get("sheet_name") or (
-            "Patient_Counter" if payload.get("action") == "add_patient_counter"
-            else "Expenditures" if payload.get("action") == "add_expenditure"
-            else "Owner_Handovers" if payload.get("action") == "add_handover"
-            else ""
-        )
-        d_str = str(payload.get("date") or (payload.get("data", {}) or {}).get("date") or date.today().strftime("%Y-%m-%d")).strip()
-        if sheet_target and payload.get("action") != "sync_day_grand_total":
-            sess.post(url, json={
-                "action": "refresh_all_totals",
-                "sheet_name": sheet_target,
-                "date": d_str,
-                "grand_total_row": payload.get("grand_total_row", {}),
-                "quick_view_rows": payload.get("quick_view_rows", []),
-                "op_count": payload.get("op_count", 1),
-            }, timeout=14, allow_redirects=True)
     except Exception:
         pass
 
@@ -3795,10 +4054,7 @@ with _u_col:
     _disp_role = "STAFF" if _is_strict_staff_session() else str(st.session_state.get("auth_role", "")).upper()
     st.caption(f"Logged in: **{_disp_user}** ({_disp_role})")
 with _th_col:
-    _cur_t_p = st.session_state.get("ui_theme", "auto")
-    if st.button("☀️ Light" if _cur_t_p == "dark" else "🌙 Dark", key="pharm_theme_btn", use_container_width=True):
-        st.session_state["ui_theme"] = "light" if _cur_t_p == "dark" else "dark"
-        st.rerun()
+    pass  # theme toggle removed
 with _r_col:
     if st.button("🔄 Sync", key="btn_sync_top", use_container_width=True, help="Reload latest data & Doctor Prescriptions from Google Sheets"):
         force_remote_reload()
@@ -4004,7 +4260,7 @@ if selected_tab == "1. Patient Counter":
                     "pending_note": pend_note_txt,
                 })
             else:
-                new_pend_tok = _next_token_for_date(st.session_state.get("store_prescriptions", []), sel_iso)
+                new_pend_tok = _next_token_for_date(st.session_state.get("store_prescriptions", []), sel_iso, commit=True)
                 new_pend_id = f"RX-{sel_iso.replace('-', '')}-{new_pend_tok}"
                 new_pend_obj = {
                     "entry_id": new_pend_id,
