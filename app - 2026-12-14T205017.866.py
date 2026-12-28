@@ -85,7 +85,7 @@ def _load_favicon():
     return "🏥"
 
 st.set_page_config(
-    page_title="Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals (v4.9)",
+    page_title="Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals (v4.10)",
     page_icon=_load_favicon(),
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -644,15 +644,15 @@ logo_html = (
 
 if STATION_MODE == "reception":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "OP Registration & Vitals Desk • v4.9"
+    _banner_sub = "OP Registration & Vitals Desk • v4.10"
     _pill_txt = "RECEPTION DESK"
 elif STATION_MODE == "doctor":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "Doctor Consultation • v4.9"
+    _banner_sub = "Doctor Consultation • v4.10"
     _pill_txt = "DOCTOR DESK"
 else:
     _banner_title = "Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals"
-    _banner_sub = "Prescription Print • Dr Fees • OP Medicine Sale • Expenditure • Owner Handover (v4.9)"
+    _banner_sub = "Prescription Print • Dr Fees • OP Medicine Sale • Expenditure • Owner Handover (v4.10)"
     _pill_txt = "PHARMACY & COUNTER"
 
 st.markdown(f"""
@@ -707,8 +707,8 @@ else:
     STAFF_PINS = [p.strip() for p in str(_raw_staff_pin or "").split(",") if p.strip()]
 
 OWNER_PIN = str(st.secrets.get("OWNER_PIN", "1111")).strip()
-OWNER_NAME = str(st.secrets.get("OWNER_NAME", "Dr K.V.Ram Kumar")).strip()
-DEFAULT_DOCTOR_NAME = str(st.secrets.get("DEFAULT_DOCTOR_NAME", "Dr K.V.Ram Kumar")).strip()
+OWNER_NAME = str(st.secrets.get("OWNER_NAME", "Dr. K V RAM KUMAR MD")).strip()
+DEFAULT_DOCTOR_NAME = str(st.secrets.get("DEFAULT_DOCTOR_NAME", "Dr. K V RAM KUMAR MD")).strip()
 
 @st.cache_resource(show_spinner=False)
 def _get_http_session():
@@ -1887,7 +1887,6 @@ if STATION_MODE == "doctor":
 
             _ask_panel_key = f"dr_ask_panel_open_{rx_key}"
 
-            # Compact single-row header: Left = ℞ | Right = Ask Me button (directly below Complaints)
             rx_top_l, rx_top_r = st.columns([3.2, 0.8])
             with rx_top_l:
                 st.markdown("<div style='font-size:1.25rem;font-weight:800;margin:2px 0 0 0;'>℞</div>", unsafe_allow_html=True)
@@ -3331,10 +3330,10 @@ def _build_unified_clean_table(disp_df: pd.DataFrame, tab_key: str, id_col: str)
         s_dr_c = s_dr_p = s_med_c = s_med_p = s_gtot = 0.0
         for r_i in range(len(disp_df)):
             r = disp_df.iloc[r_i]
-            eid = str(r.get(id_col, ""))
-            dt = format_ddmmyyyy(r.get("date", ""))
-            stf = str(r.get("staff_name", ""))
-            pat = str(r.get("patient_name", ""))
+            eid = html.escape(str(r.get(id_col, "")))
+            dt = html.escape(format_ddmmyyyy(r.get("date", "")))
+            stf = html.escape(str(r.get("staff_name", "")))
+            pat = html.escape(str(r.get("patient_name", "")))
             drc = _parse_sheet_num(r.get("dr_cash", 0))
             drp = _parse_sheet_num(r.get("dr_phonepe", 0))
             medc = _parse_sheet_num(r.get("med_cash", 0))
@@ -3366,14 +3365,14 @@ def _build_unified_clean_table(disp_df: pd.DataFrame, tab_key: str, id_col: str)
         s_amt = 0.0
         for r_i in range(len(disp_df)):
             r = disp_df.iloc[r_i]
-            eid = str(r.get(id_col, ""))
-            dt = format_ddmmyyyy(r.get("date", ""))
-            stf = str(r.get("staff_name", ""))
-            cat = str(r.get("category", ""))
+            eid = html.escape(str(r.get(id_col, "")))
+            dt = html.escape(format_ddmmyyyy(r.get("date", "")))
+            stf = html.escape(str(r.get("staff_name", "")))
+            cat = html.escape(str(r.get("category", "")))
             amt_num = float(pd.to_numeric(r.get("cash_amount", 0), errors="coerce") or 0.0)
             s_amt += amt_num
             amt = _fmt_inr(amt_num)
-            nts = str(r.get("notes", ""))
+            nts = html.escape(str(r.get("notes", "")))
             rows_html.append(
                 f"<tr><td><b>{eid}</b></td><td>{dt}</td><td>{stf}</td><td>{cat}</td>"
                 f"<td style='font-weight:700;color:var(--slgm-tbl-accent);'>{amt}</td><td>{nts}</td></tr>"
@@ -3390,9 +3389,9 @@ def _build_unified_clean_table(disp_df: pd.DataFrame, tab_key: str, id_col: str)
         s_opn = s_cin = s_pin = s_cout = s_act = s_ho = s_ret = 0.0
         for r_i in range(len(disp_df)):
             r = disp_df.iloc[r_i]
-            eid = str(r.get(id_col, ""))
-            dt = format_ddmmyyyy(r.get("date", ""))
-            stf = str(r.get("staff_name", ""))
+            eid = html.escape(str(r.get(id_col, "")))
+            dt = html.escape(format_ddmmyyyy(r.get("date", "")))
+            stf = html.escape(str(r.get("staff_name", "")))
             opn_n = float(pd.to_numeric(r.get("opening_cash", 0), errors="coerce") or 0.0)
             cin_n = float(pd.to_numeric(r.get("total_cash_in", 0), errors="coerce") or 0.0)
             pin_n = float(pd.to_numeric(r.get("total_phonepe_in", 0), errors="coerce") or 0.0)
@@ -4590,34 +4589,48 @@ elif selected_tab == "4. Reports":
             "Total (₹)": grand_total_in,
         },
     ])
-    st.markdown(
-        _build_mobile_responsive_table(
-            ["Category", "Cash (₹)", "PhonePe (₹)", "Total (₹)"],
-            [
-                {
-                    "Category": r["Category"],
-                    "Cash (₹)": _fmt_inr(r["Cash (₹)"]),
-                    "PhonePe (₹)": _fmt_inr(r["PhonePe (₹)"]),
-                    "Total (₹)": _fmt_inr(r["Total (₹)"]),
-                }
-                for _, r in breakdown_df.iterrows()
-            ],
-        ),
-        unsafe_allow_html=True,
-    )
+    st.dataframe(breakdown_df, use_container_width=True, hide_index=True)
 
-    chart_df = pd.DataFrame({
-        "Section": ["Dr Fees", "Medicine OP Sale", "Cash Expenditure"],
-        "Cash": [tot_dr_c, tot_op_c, tot_exp_c],
-        "PhonePe": [tot_dr_p, tot_op_p, 0.0],
-    })
-    import plotly.express as px
-    fig = px.bar(chart_df, x="Section", y=["Cash", "PhonePe"], barmode="group", title=f"{sel_month} — Cash vs PhonePe")
-    st.plotly_chart(fig, use_container_width=True)
+    st.markdown("### Date-Wise Quick View")
+    qv_rows = []
+    if not f_cnt.empty:
+        tmp_cnt = f_cnt.copy()
+        tmp_cnt["_iso"] = tmp_cnt["date"].apply(normalize_iso_date)
+        for d_iso, grp in sorted(tmp_cnt.groupby("_iso"), reverse=True):
+            dc = float(grp["dr_cash"].sum())
+            dp = float(grp["dr_phonepe"].sum())
+            mc = float(grp["med_cash"].sum())
+            mp = float(grp["med_phonepe"].sum())
+            qv_rows.append({
+                "Date": format_ddmmyyyy(d_iso),
+                "OP Count": int(len(grp)),
+                "Dr Cash": dc,
+                "Dr PhonePe": dp,
+                "Dr Total": dc + dp,
+                "Med Cash": mc,
+                "Med PhonePe": mp,
+                "Med Total": mc + mp,
+                "Grand Total": dc + dp + mc + mp,
+            })
+    if qv_rows:
+        qv_df = pd.DataFrame(qv_rows)
+        st.dataframe(append_grand_total_row(qv_df), use_container_width=True, hide_index=True)
+    else:
+        st.info("No date-wise counter entries for the selected period.")
 
-    st.divider()
-    st.markdown("### Export Full Workbook (Separate Sheets)")
-    full_wb = build_excel_bytes(
+    st.markdown("### Detailed Sheets (Selected Period)")
+    t_s1, t_s2, t_s3, t_s4 = st.tabs(["Patient Counter", "Dr Fees", "Medicine OP", "Expenditure"])
+    with t_s1:
+        st.dataframe(append_grand_total_row(f_cnt), use_container_width=True, hide_index=True)
+    with t_s2:
+        st.dataframe(append_grand_total_row(f_dr), use_container_width=True, hide_index=True)
+    with t_s3:
+        st.dataframe(append_grand_total_row(f_op), use_container_width=True, hide_index=True)
+    with t_s4:
+        st.dataframe(append_grand_total_row(f_exp), use_container_width=True, hide_index=True)
+
+    summary_export_rows = breakdown_df.to_dict(orient="records")
+    excel_bytes = build_excel_bytes(
         {
             "Patient_Counter": append_grand_total_row(f_cnt),
             "Dr_Fees": append_grand_total_row(f_dr),
@@ -4625,14 +4638,13 @@ elif selected_tab == "4. Reports":
             "Expenditures": append_grand_total_row(f_exp),
             "Owner_Handovers": append_grand_total_row(f_ho),
         },
-        summary_rows=breakdown_df.to_dict("records"),
+        summary_rows=summary_export_rows,
     )
-    if full_wb is not None:
+    if excel_bytes:
         st.download_button(
-            label=f"Download All Sheets Workbook ({sel_month}.xlsx)",
-            data=full_wb,
-            file_name=f"SLGM_Report_{sel_month}.xlsx",
+            label=f"Download Excel Report ({sel_month})",
+            data=excel_bytes,
+            file_name=f"Sri_Lakshmi_Gayatri_Report_{sel_month}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
-            key=f"dl_full_wb_{sel_month}",
+            type="primary",
         )
