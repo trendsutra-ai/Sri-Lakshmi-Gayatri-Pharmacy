@@ -809,19 +809,19 @@ st.markdown("""
 
 
 # Single light theme for every computer
-_bg = "#f8fafc"
+_bg = "#e5eaef"
 _fg = "#0f172a"
 _muted = "#334155"
-_inp_bg = "#ffffff"
+_inp_bg = "#f7f9fa"
 _inp_bdr = "#334155"
-_btn_bg = "#ffffff"
+_btn_bg = "#eef2f4"
 _btn_bdr = "#475569"
-_card_bg = "#ffffff"
-_radio_bg = "#e6f4f1"
-_radio_pill_bg = "#ffffff"
-_tbl_bg = "#ffffff"
+_card_bg = "#eff2f4"
+_radio_bg = "#dce9e7"
+_radio_pill_bg = "#f7f9fa"
+_tbl_bg = "#f4f6f8"
 _tbl_bdr = "#475569"
-_th_bg = "#e6f4f1"
+_th_bg = "#d9e8e6"
 _th_fg = "#0f766e"
 _row_bdr = "#94a3b8"
 _div_line = "#475569"
@@ -919,9 +919,9 @@ st.markdown("""
     :root { color-scheme: light; }
     input::placeholder, textarea::placeholder { color:#94a3b8 !important; -webkit-text-fill-color:#94a3b8 !important; opacity:.6 !important; font-weight:400 !important; }
     [data-testid="stAlert"] * { color:#0f172a !important; -webkit-text-fill-color:#0f172a !important; }
-    [data-baseweb="popover"] li, [data-baseweb="popover"] ul { background:#ffffff !important; color:#0f172a !important; }
+    [data-baseweb="popover"] li, [data-baseweb="popover"] ul { background:#f7f9fa !important; color:#0f172a !important; }
     [data-testid="stForm"] [data-testid="stHorizontalBlock"] { align-items:flex-start !important; }
-    [data-testid="stForm"] { background:#ffffff; border-radius:14px !important; box-shadow:0 4px 18px rgba(15,23,42,.07); }
+    [data-testid="stForm"] { background:#eff2f4; border-radius:14px !important; box-shadow:0 4px 18px rgba(15,23,42,.07); }
     .top-banner { box-shadow:0 6px 18px rgba(15,118,110,.25); }
 </style>
 """, unsafe_allow_html=True)
@@ -961,15 +961,15 @@ logo_html = (
 
 if STATION_MODE == "reception":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "OP Registration & Vitals Desk • v4.12"
+    _banner_sub = "OP Registration & Vitals Desk"
     _pill_txt = "RECEPTION DESK"
 elif STATION_MODE == "doctor":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "Doctor Consultation • v4.12"
+    _banner_sub = "Doctor Consultation"
     _pill_txt = "DOCTOR DESK"
 else:
     _banner_title = "Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals"
-    _banner_sub = "Prescription Print • Dr Fees • OP Medicine Sale • Expenditure • Owner Handover (v4.12)"
+    _banner_sub = "Prescription Print • Dr Fees • OP Medicine Sale • Expenditure • Owner Handover"
     _pill_txt = "PHARMACY & COUNTER"
 
 st.markdown(f"""
@@ -1253,16 +1253,54 @@ def render_login_gate(station_label: str = "Pharmacy & Counter", allow_doctor_mo
 # 6. DATE-BASED TOKEN & VITALS FORMATTING HELPERS
 # -----------------------------------------------------------------------------
 def get_medicine_list() -> list:
-    """v4.12 canonical catalog. Never load legacy Google Sheet medicine entries."""
-    return sorted(DEFAULT_MEDICINES, key=lambda x: x.split(", ", 1)[-1].casefold())
+    """Built-in catalog plus the doctor's saved additions, minus removals."""
+    changes = st.session_state.get("catalog_changes")
+    if changes is None:
+        changes = (_get_shared_data_hub().get("data") or {}).get("catalog_changes", [])
+    meds = set(DEFAULT_MEDICINES)
+    for c in changes:
+        name = str(c.get("medicine", "")).strip()
+        if c.get("status") == "REMOVED":
+            meds.discard(name)
+        elif name:
+            meds.add(name)
+    return sorted(meds, key=lambda x: x.split(", ", 1)[-1].casefold())
 
 def render_medicine_manager():
-    with st.expander("💊 Doctor Medicine Catalog (v4.12)"):
-        st.success(f"Active A–Z catalog: {len(DEFAULT_MEDICINES)} unique medicines. Previous default list removed.")
-        st.caption("This catalog is embedded in the application, so legacy Google Sheet entries cannot overwrite it. For a permanent catalog change, update DEFAULT_MEDICINES and redeploy.")
-        query = st.text_input("Find medicine", key="doctor_catalog_query")
-        choices = [m for m in get_medicine_list() if query.casefold() in m.casefold()]
-        st.write(" • ".join(choices[:25]) if choices else "No matching medicine")
+    types = ["Tab", "Syp", "Inj", "Oint"]
+    with st.expander("💊 Medicine Catalog — Add / Edit / Remove"):
+        if st.session_state.get("_catalog_msg"):
+            st.success(st.session_state.pop("_catalog_msg"))
+        meds = get_medicine_list()
+        st.caption(f"Total: {len(meds)} medicines. Make changes before you start writing a prescription.")
+        pick = st.selectbox("Search / select medicine", ["➕ Add new medicine"] + meds, key="med_pick")
+        is_new = pick.startswith("➕")
+        type0, name0 = ("Tab", "") if is_new else pick.split(", ", 1)
+        c1, c2 = st.columns([1, 3])
+        m_type = c1.selectbox("Type", types, index=types.index(type0) if type0 in types else 0, key=f"med_type_{pick}")
+        name = c2.text_input("Medicine name", value=name0, key=f"med_name_{pick}").strip()
+        b1, b2 = st.columns(2)
+        save = b1.button("💾 Save", key="med_save", type="primary", use_container_width=True)
+        remove = b2.button("🗑️ Remove", key="med_remove", disabled=is_new, use_container_width=True)
+        if not (save or remove):
+            return
+        new = f"{m_type}, {name}"
+        if save and (not name or (new != pick and new.casefold() in [m.casefold() for m in meds])):
+            st.warning("Enter a medicine name that is not already in the list.")
+            return
+        res = _sync_post_backend({
+            "action": "catalog_change",
+            "remove": None if is_new or (save and new == pick) else pick,
+            "add": new if save else None,
+        })
+        if res.get("status") == "success" and "catalog_changes" in res:
+            st.session_state["catalog_changes"] = res["catalog_changes"]
+            hub = _get_shared_data_hub()
+            if hub.get("data") is not None:
+                hub["data"]["catalog_changes"] = res["catalog_changes"]
+            st.session_state["_catalog_msg"] = f"✅ {'Saved: ' + new if save else 'Removed: ' + pick}"
+            st.rerun()
+        st.error("Not saved. Update the Google Apps Script to v13. " + str(res.get("message", "")))
 
 def _next_token_for_date(rx_list: list, target_date_str: str, commit: bool = False) -> int:
     max_tok = 0
@@ -3106,13 +3144,15 @@ if STATION_MODE == "doctor":
                 "advice_notes": advice_notes.strip(),
             })
 
+    dr_show_old = st.checkbox("📅 Edit / Reprint older prescriptions also (last 30 days)", key="dr_show_old")
+    dr_from_day = (today_ist() - timedelta(days=30)).isoformat() if dr_show_old else today_s
     fwd_today_list = [
         r for r in all_rx
-        if normalize_iso_date(r.get("date", "")) == today_s
+        if dr_from_day <= normalize_iso_date(r.get("date", "")) <= today_s
         and str(r.get("status", "")).strip().upper() in ("READY_FOR_PHARMACY", "PENDING_PHARMACY", "COMPLETED")
     ]
     if fwd_today_list:
-        st.markdown(f"#### ✅ Forwarded to Reception & Pharmacy Today ({format_ddmmyyyy(today_s)}) — {len(fwd_today_list)} Patients")
+        st.markdown(f"#### ✅ Forwarded to Reception & Pharmacy ({format_ddmmyyyy(dr_from_day)} to {format_ddmmyyyy(today_s)}) — {len(fwd_today_list)} Prescriptions")
         dr_rev_fwd = list(reversed(fwd_today_list))
         f_rows = []
         for r in dr_rev_fwd:
@@ -3141,7 +3181,7 @@ if STATION_MODE == "doctor":
         )
 
         dr_print_opts = [
-            f"Token #{r.get('token_no', '')} — {r.get('patient_name', '')} ({r.get('age', '')}/{r.get('gender', '')})"
+            f"{format_ddmmyyyy(r.get('date', ''))} · Token #{r.get('token_no', '')} — {r.get('patient_name', '')} ({r.get('age', '')}/{r.get('gender', '')})"
             for r in dr_rev_fwd
         ]
         dp1, dp2, dp3 = st.columns([3.4, 1.3, 1.3])
@@ -3275,6 +3315,7 @@ if STATION_MODE == "doctor":
                         if ed_med_key in st.session_state:
                             del st.session_state[ed_med_key]
                         st.session_state["dr_local_rx"] = new_rx_all
+                        st.session_state["dr_show_print"] = True
                         st.session_state["_dr_edit_rx_id"] = None
                         st.session_state["_dr_last_fwd_msg"] = f"✅ Updated Prescription for Token #{chosen_dr_rx.get('token_no')} ({de_pt.strip()})!"
                         _trigger_bg_hub_refresh(APPS_SCRIPT_URL, int(st.session_state.get("_remote_epoch", 0)) + 1)
