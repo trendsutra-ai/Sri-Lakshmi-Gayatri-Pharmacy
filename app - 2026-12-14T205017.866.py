@@ -13,6 +13,9 @@ from zoneinfo import ZoneInfo
 from PIL import Image
 import streamlit.components.v1 as components
 
+# Set browser tab title and favicon before any Streamlit UI calls.
+_favicon_path = next((x for x in ("transperent.png", "transparent.png", "logo.png", "logo.jpg", "logo.jpeg", "logo.webp") if os.path.isfile(x)), None)
+st.set_page_config(page_title="Lakshmi Gayatri Hospital | Medicals", page_icon=_favicon_path or "🏥", layout="wide", initial_sidebar_state="collapsed")
 # -----------------------------------------------------------------------------
 # 1. PAGE CONFIG & TIMEZONE
 # -----------------------------------------------------------------------------
@@ -60,97 +63,156 @@ _LOGO_CANDIDATES = [
 # DEFAULT MEDICINES LIST (Alphabetical A-Z — Add new pharmacy medicines here)
 # -----------------------------------------------------------------------------
 DEFAULT_MEDICINES = [
+    "Oint, Abonil Lotion",
+    "Tab, Aceful-P",
     "Tab, Acerus-P",
     "Tab, Acerut-SP",
     "Tab, Aciron 400",
     "Tab, Aciron 800",
     "Tab, Aldosmin 500 mg",
-    "Tab, Allegra 180 mg",
+    "Tab, Allegra 180",
+    "Syp, Alvect",
+    "Tab, Alzil 5",
     "Tab, Amaryl MV 2",
+    "Inj, Amiza-250",
+    "Inj, Amiza-500",
     "Tab, Amlokind 5",
     "Tab, Amlokind-AT",
-    "Tab, Amlot-2.5",
-    "Tab, Amlot-5",
+    "Tab, Amlot 2.5",
+    "Tab, Amlot 5",
     "Tab, Amlot-AT",
     "Tab, Amoxirut-CV 625 LB",
     "Tab, Apixaban Eliquis 2.5 mg",
+    "Syp, Aristozyme Liquid",
+    "Syp, Ascoril D Plus",
     "Tab, Atim-800",
-    "Tab, Atorcam-10",
-    "Tab, Atorcam-20",
-    "Tab, Atorcam-40",
-    "Tab, Ativan 1 mg",
-    "Tab, Azilstate-40",
+    "Tab, Ativan 1",
+    "Tab, Atorcam 10",
+    "Tab, Atorcam 20",
+    "Tab, Atorcam 40",
+    "Inj, Avil",
+    "Tab, Azilstate 40",
     "Tab, Azulix DM 10/2/500",
-    "Tab, Benadon 40 mg",
+    "Syp, Bayer's Tonic",
+    "Tab, Benadon 40",
     "Tab, Benzonatate",
-    "Tab, Betacap TR 20",
-    "Tab, Betacap TR 40",
-    "Tab, Betacap TR 80",
+    "Cap, Betacap TR 20",
+    "Cap, Betacap TR 40",
+    "Cap, Betacap TR 80",
+    "Syp, Betonin AST",
+    "Syp, Bi-Lin",
     "Tab, Bilastic-M",
+    "Syp, Biltip Pregabalin Suspension",
+    "Syp, Broconex",
+    "Syp, Broncuvex",
+    "Syp, Broxwer LS",
+    "Neb, Budecort 0.5",
+    "Neb, Budemide 0.5",
+    "Inj, Buscogast",
     "Tab, Calcimax Total",
     "Tab, Calcirut-K27",
-    "Tab, Calcirut-MG K2-7",
     "Tab, Calimac",
+    "Tab, Calimax Total",
     "Tab, Cam-D3 60000 IU",
-    "Tab, Caripill Tab",
-    "Tab, CefizA 200 LB",
-    "Tab, Cefob-250",
+    "Syp, Camvit",
+    "Oint, Candid-B Cream",
+    "Oint, Candid-V Gel",
+    "Tab, Caripill",
+    "Syp, Caripill Syrup",
+    "Tab, Cefiza 200 LB",
+    "Syp, Cefiza Dry Syrup",
+    "Tab, Cefob 250",
+    "Inj, Cefom-S",
+    "Inj, Ceftriaxone 1 g",
+    "Inj, Ceftriaxone 500 mg",
     "Tab, Ceftru 200",
+    "Syp, Ceftru DS Dry Syrup",
     "Tab, Ceftru-CV",
     "Tab, Cetina-100 DT",
     "Tab, Ciliron-10",
-    "Tab, Cintodac",
+    "Tab, Cilostaz 50",
+    "Tab, Cilron 10",
+    "Cap, Cintodac",
     "Tab, Cirrosam 400",
     "Tab, Citicoline / Citicam-Plus",
+    "Sol, Citulose Lotion P",
+    "Syp, Civraft",
+    "Tab, Clarbest 250",
     "Tab, Claribest-250",
-    "Tab, Clonotril-0.25",
-    "Tab, Clonotril-0.5",
+    "Tab, Clonotril 0.25",
+    "Tab, Clonotril 0.5",
     "Tab, Clopitab",
+    "Tab, Clopitab A150",
+    "Tab, Clopitab A75",
     "Tab, Clopitab-CV 20",
-    "Tab, Coloprime-500",
+    "Syp, Codistar DC",
+    "Syp, Cofar A",
+    "Syp, Cofar B",
+    "Cap, Coloprime 500",
     "Tab, Combutol 1000",
     "Tab, Combutol 600",
-    "Tab, CremaLax 10 mg",
+    "Syp, Corex DX",
+    "Inj, Cort-S 100 mg",
+    "Syp, Cremaffin",
+    "Syp, Cremaffin Plus",
+    "Tab, CremaLax 10",
+    "Tab, Crevast 10",
     "Tab, Ctdone-6.25",
-    "Tab, Cyclopam",
+    "Syp, Cyclopam Suspension",
     "Tab, Daflon 500 mg",
-    "Tab, Dapacam-5",
-    "Tab, Dapacam-10",
+    "Tab, Dapacam 10",
+    "Tab, Dapacam 5",
     "Tab, Dapacam-V 10/100 SR",
     "Tab, Dapajust GM 2",
     "Tab, Dapawise-V 10/100",
     "Tab, Davical-CT",
-    "Tab, Defrut-6",
+    "Oint, Debridace",
+    "Tab, Defrut 6",
+    "Oint, Dewax Ear Drops",
+    "Inj, Dexona",
     "Tab, Digene",
-    "Tab, Dolo-650",
+    "Syp, Disodium Hydrogen Citrate (Citralka)",
+    "Tab, Dolo 650",
     "Tab, Doxcise-LB",
+    "Syp, Dropizin SF",
     "Tab, Dulcoflex",
-    "Tab, Dytor-10",
-    "Tab, Dytor-20",
-    "Tab, Dytor-5",
-    "Tab, Dytor Plus 5",
+    "Neb, Duolin 3",
+    "Syp, Duphalac",
+    "Inj, Dypains-AQ",
+    "Tab, Dytor 10",
+    "Tab, Dytor 20",
+    "Tab, Dytor 5",
     "Tab, Dytor Plus 10",
-    "Tab, Ecosprin-AV 75",
-    "Tab, Efcon-150",
+    "Tab, Dytor Plus 5",
+    "Cap, Ecosprin AV 75",
+    "Cap, Ecosprin Gold",
+    "Tab, Efcon 150",
     "Tab, Empa-ORC-LN",
+    "Tab, Empamon-M 12.5/500",
     "Tab, Emparon 10",
     "Tab, Emparon 25",
     "Tab, Emparon-M 12.5/500",
     "Tab, Encorate Chrono 500",
+    "Syp, Enzypep Plus",
     "Tab, Eofiz",
-    "Tab, Epraz-40",
-    "Tab, Epraz-RD",
+    "Tab, Epraz 40",
+    "Cap, Epraz RD",
+    "Tab, Esorut 40",
     "Tab, Esperal",
-    "Tab, Esorut-40",
-    "Tab, Febucam-40",
-    "Tab, Febrex Plus",
+    "Syp, Febrex Plus",
+    "Tab, Febucam 40",
+    "Tab, FEM Plus",
+    "Syp, Fepanil 500",
+    "Syp, Flexon Suspension",
     "Tab, Flexura D",
     "Tab, Fluvir",
-    "Tab, Folvite 5 mg",
-    "Tab, Foracort Rotacaps 200",
+    "Tab, Folvite 5",
+    "Cap, Foracort Rotacaps 200",
     "Tab, Forbet",
     "Tab, Forecox",
+    "Oint, Fungimac Dusting Powder",
     "Tab, Gabapin NT 200",
+    "Syp, Gaviscon Double Action",
     "Tab, Gemer M1",
     "Tab, Gemer M2",
     "Tab, Gemer P2",
@@ -158,63 +220,94 @@ DEFAULT_MEDICINES = [
     "Tab, Ginrut",
     "Tab, Glizest-M",
     "Tab, Glizest-M 40/500",
+    "Tab, Glucim-M1",
+    "Tab, Glucim-M2",
+    "Tab, Glucim-M3 Forte",
+    "Tab, Glucim-P1",
+    "Tab, Glucim-P2",
+    "Tab, Glucim-V 2/0.2",
     "Tab, Glycomet 250",
     "Tab, Glycomet-GP 0.5",
     "Tab, Glycomet-GP 1",
     "Tab, Glycomet-GP 2",
     "Tab, Glycomet-GP Forte",
-    "Tab, Glycomet-V 2/0.2",
-    "Tab, Glycomet-M3 Forte",
     "Tab, Glycomet-M2 Forte",
+    "Tab, Glycomet-M3 Forte",
+    "Tab, Glycomet-V 2/0.2",
     "Tab, Glynase-MF",
     "Tab, Grenil",
     "Tab, Happi 20",
     "Tab, Happi-D",
-    "Tab, HCQS-200",
+    "Tab, HCQS 200",
+    "Syp, HepaMerz OA",
+    "Syp, Himcocid",
     "Tab, Histac 150",
-    "Tab, HypoNat-O 15",
+    "Tab, Hyponat-O 15",
     "Tab, I Fem Plus",
     "Tab, Iromac-FM",
     "Tab, Iromac-XT",
     "Tab, Istamet 50/500",
-    "Tab, Istamet G-IR 50/500/1",
-    "Tab, Istamet G-IR 50/500/2",
-    "Tab, Istamet G-IR 50/1000/1",
     "Tab, Istamet G-IR 50/1000/2",
-    "Tab, Istavel 50 mg",
+    "Tab, Istamet-G-IR 50/1000/1",
+    "Tab, Istamet-G-IR 50/500/1",
+    "Tab, Istamet-G-IR 50/500/2",
     "Tab, Istavel 100 mg",
+    "Tab, Istavel 50 mg",
     "Tab, Ivabrad 7.5",
+    "Syp, K-Cit",
+    "Oint, Kenacort 0.1%",
     "Tab, Ketorol-DT",
+    "Tab, L Montus",
     "Tab, L-Cin 500",
+    "Sol, Lactulose Solution",
     "Tab, Lasilactone 50",
+    "Inj, Lasix / Furosemide",
     "Tab, Lemcee-C 500",
+    "Tab, Levetex 1000",
     "Tab, Levetex-500",
-    "Tab, Levetex-1000",
-    "Tab, Linaglite-5",
-    "Tab, Linorid-600",
-    "Tab, Livot-5",
-    "Tab, Livot-Plus",
-    "Tab, Livot-Plus Kid",
+    "Tab, Levex 500",
+    "Neb, Levolin 0.63",
+    "Tab, Lingalite 5",
+    "Tab, Linorid 600",
+    "Sol, Liquid Paraffin",
+    "Tab, Livot 5",
+    "Tab, Livot Plus",
+    "Tab, Livot Plus Kid",
+    "Syp, Livot Syrup",
     "Tab, LN Catch Trio",
     "Tab, Lomotil / Loperamide",
-    "Tab, Lorsaid P 8",
+    "Syp, Looz",
+    "Tab, Lorsaid P8",
     "Tab, Lubrijoint OD",
-    "Tab, Lycorut",
-    "Tab, Macrozide-1500",
+    "Cap, Lycorut",
+    "Oint, Macral-Plus Soap",
+    "Tab, Macrozide 1500",
     "Tab, Matzix CB",
+    "Oint, Maxirut Eye Drops",
     "Tab, Medicort 4",
     "Tab, Medicort 8",
+    "Tab, Medrol 8",
     "Tab, Meftal-Spas",
-    "Tab, Meganeuron OD+",
+    "Oint, Megaheal",
+    "Cap, Meganeuron OD+",
+    "Tab, Met XL 25",
+    "Tab, Met XL 50",
+    "Inj, Methyltar",
     "Tab, Metlor-25",
     "Tab, Metlor-50",
+    "Tab, Metoron 25",
+    "Tab, Metoron 50",
     "Tab, Metrogyl 400",
-    "Tab, MetXL 25",
-    "Tab, MetXL 50",
+    "Inj, Monocef 1 g",
+    "Inj, Monocef 500 mg",
     "Tab, Montek LC",
     "Tab, Mucofer 600",
+    "Oint, Muprinep 10 g",
     "Tab, Myotan CT 40/12.5",
+    "Tab, Naprosyn 500",
     "Tab, Naproxen Sodium / Naprosyn 550 mg",
+    "Oint, Nasivion Nasal Spray",
+    "Neb, Nebule IL",
     "Tab, Nefrowise",
     "Tab, Neo-Mercazole 10",
     "Tab, Nerwex-Plus",
@@ -223,205 +316,164 @@ DEFAULT_MEDICINES = [
     "Tab, Neurobion Forte",
     "Tab, Nex-Plus",
     "Tab, Nexito LS",
-    "Tab, Nexpro-40",
+    "Tab, Nexpro 40",
     "Tab, Nexpro Fast 40",
-    "Tab, Nexpro RD 40",
+    "Cap, Nexpro RD 40",
     "Tab, Nicardia Retard 10",
     "Tab, Nicardia Retard 20",
-    "Tab, Nicip",
-    "Tab, Nifeget-20",
+    "Tab, Nicip 100",
+    "Tab, Nifeget 20",
     "Tab, Nifurant-SR",
     "Tab, Nitrocam 2.6 mg",
     "Tab, Normaxin",
+    "Cap, Nurob F 40/10",
     "Tab, Nurobeta 40/10",
-    "Tab, Olmac-20",
-    "Tab, Olmac-40",
-    "Tab, Olmac-20 H",
+    "Syp, Ofzac 100",
+    "Tab, Ofzac 400",
+    "Tab, Olmac 20",
+    "Tab, Olmac 20 H",
+    "Tab, Olmac 40",
+    "Tab, Olmac 40 H",
     "Tab, Olmac-40 AM",
-    "Tab, Olmac-40 H",
-    "Tab, Ondem-MD 4",
+    "Tab, Ondem MD 4",
+    "Syp, Ondem Oral Solution",
+    "Inj, Ondet",
     "Tab, Oresheal D",
     "Tab, Orsita-DM",
-    "Tab, Oxra 5 mg",
-    "Tab, Oxra 10 mg",
-    "Tab, Oxra-S",
+    "Tab, Oxra 10",
+    "Tab, Oxra 5",
+    "Tab, Oxra-S 100",
     "Tab, Palmostab",
-    "Tab, Pancreneed 25000",
+    "Tab, Pan 40",
+    "Cap, Pancreneed 25000",
     "Tab, Pantop 40",
-    "Tab, Pantop-D",
+    "Cap, Pantop D",
+    "Inj, Paracetamol 150 mg",
+    "Oint, Permethrin & Cetrimide Lotion",
     "Tab, Phytorul-100",
-    "Tab, Piozest-15",
-    "Tab, Pregacam-MNT",
-    "Tab, Pregacam-NT",
+    "Cap, Phytorut 100",
+    "Tab, Piozest 15",
+    "Syp, Poly bion Active",
+    "Inj, Polybrion",
+    "Syp, Potklor",
+    "Cap, Pregacam MNT",
+    "Cap, Pregacam NT",
     "Tab, Pruvict 1",
     "Tab, Pruvict 2",
-    "Tab, Pyzina 750",
-    "Tab, Qpen-25",
-    "Tab, Qutan-50",
-    "Tab, Rabirut-D",
-    "Tab, Rabirut-DSR",
-    "Tab, Razo-20",
-    "Tab, Razo-D",
-    "Tab, Razo-L",
-    "Tab, RemMag Plus",
-    "Tab, Revital Men",
-    "Tab, Revital Women",
+    "Tab, Pulmoclear",
+    "Syp, Pulmoclear Syrup",
+    "Tab, Py zina 750",
+    "Tab, Qpen 25",
+    "Tab, Qutan 50",
     "Tab, R-Cin 600",
-    "Tab, Rifaxon-400",
-    "Tab, Rosuron-10",
-    "Tab, Rosuron-EZ 10",
-    "Tab, Rosuron-F",
+    "Tab, Rabirut D",
+    "Cap, Rabirut DSR",
+    "Tab, Razo 20",
+    "Cap, Razo D",
+    "Cap, Razo L",
+    "Oint, Refresh Tears",
+    "Tab, RemMag Plus",
+    "Cap, Revital Men",
+    "Cap, Revital Women",
+    "Syp, Rifajust Suspension",
+    "Tab, Rifaxon 400",
+    "Tab, Rosuron 10",
+    "Tab, Rosuron EZ 10",
+    "Tab, Rosuron F",
+    "Cap, Rosuva Gold 10",
     "Tab, Rosuvas 40",
-    "Tab, Rosuva Gold 10",
-    "Tab, Rozsee-Gold",
-    "Tab, Sgltr 100 mg",
+    "Cap, Rozsee Gold",
+    "Tab, SGLTR 100",
     "Tab, Shelcal 500",
     "Tab, Shelcal CT",
     "Tab, Shelcal HD",
+    "Syp, Shelcal Syrup",
     "Tab, Shelcal XT",
     "Tab, Sibelium 10 mg",
+    "Tab, Sildiz 50",
+    "Oint, Silverex Ionic",
     "Tab, Sinareset",
+    "Tab, Sitagliptin 50 (Istavel)",
     "Tab, Sitashine GM2",
-    "Tab, Sitawise-100",
+    "Tab, Sitawise 100",
     "Tab, Sitawise-D 100/10",
     "Tab, Sitawise-MG 50/500/2",
     "Tab, Sitawise-MP 100/500/15 SR",
-    "Tab, Sodomac 500",
     "Tab, Sodamix Forte 1000 mg",
+    "Tab, Sodomac 500",
+    "Oint, Soframycin",
     "Tab, Sorbitrate 10",
-    "Tab, Stiloz-50",
-    "Tab, Stugeron 25 mg",
+    "Inj, Stemetil",
+    "Tab, Stugeron 25",
+    "Oint, Sucrafil ANO",
+    "Syp, Sucrafil O Gel",
     "Tab, Supradyn Daily",
-    "Tab, Tamfil DS",
+    "Oint, T-Bact 15 g",
+    "Cap, Tamfil DS",
     "Tab, Tanfix 200",
+    "Syp, Taxim O",
+    "Syp, Taxim O Forte",
+    "Tab, Telkonol 20",
     "Tab, Telma 20",
     "Tab, Telma H",
-    "Tab, Telmicam-40",
-    "Tab, Telmicam-CL",
-    "Tab, Telmicam-CM",
-    "Tab, Telmicam-H",
+    "Tab, Telmicam 40",
+    "Tab, Telmicam CL",
+    "Tab, Telmicam CM",
+    "Tab, Telmicam H",
     "Tab, Telmikind 20",
     "Tab, Telmikind 40",
-    "Tab, Telmikind-AM",
-    "Tab, Telmikind-H",
-    "Tab, Telnyle LNB 50",
-    "Tab, Telkonol-20",
+    "Tab, Telmikind AM",
+    "Tab, Telmikind H",
+    "Tab, Tenlye-LNB 50",
+    "Oint, Tenovate GN",
     "Tab, TH-5G",
-    "Tab, Thyronorm 50 mcg",
-    "Tab, Thyronorm 75 mcg",
+    "Oint, Thrombophob",
     "Tab, Thyronorm 100 mcg",
     "Tab, Thyronorm 125 mcg",
     "Tab, Thyronorm 137 mcg",
     "Tab, Thyronorm 150 mcg",
-    "Tab, Tonact-TG",
+    "Tab, Thyronorm 50 mcg",
+    "Tab, Thyronorm 75 mcg",
+    "Tab, Tizanidine 2",
+    "Tab, Tizanidine 4",
+    "Tab, Tonact TG",
+    "Syp, Tonic",
+    "Cap, Torq SR 4",
     "Tab, Trabet-E",
     "Tab, Trajenta 5 mg",
-    "Tab, Trubet-16",
-    "Tab, Trubet-24",
-    "Tab, Truace-RB",
-    "Tab, Truceb-200 SR",
+    "Cap, Truace RB",
+    "Tab, Trubet 16",
+    "Tab, Trubet 24",
+    "Tab, Truceb 200 SR",
     "Tab, Trutam-D",
-    "Tab, Tryptomer 10 mg",
+    "Tab, Trymosin",
+    "Tab, Tryptomer 10",
     "Tab, Uniwise-500",
-    "Tab, Ursoclan-300",
-    "Tab, Valcivir-500",
-    "Tab, Vapocam",
+    "Tab, Ursoclan 300",
+    "Tab, Valcivir 500",
+    "Cap, Vapocam",
     "Tab, Vertin 16",
+    "Tab, Vildaron 50",
     "Tab, Vildaron-M 50/500",
-    "Tab, Zacobal-G",
-    "Tab, Zacobal-OD",
-    "Tab, Zerodol-MR",
-    "Tab, Zerodol-TH4",
-    "Tab, Zincovit",
-    "Tab, Zolfresh 5",
-    "Tab, Zolfresh 10",
-    "Tab, Zoryl-1",
-    "Tab, Zoryl-M 1",
-    "Tab, Zoryl-M 2",
-    "Tab, Zytanix 5",
-    "Inj, Amiza-250",
-    "Inj, Amiza-500",
-    "Inj, Avil",
-    "Inj, Buscogast",
-    "Inj, Cefom-S",
-    "Inj, Ceftriaxone 500 mg",
-    "Inj, Ceftriaxone 1 g",
-    "Inj, Cort-S 100 mg",
-    "Inj, Dexona",
-    "Inj, Dypains-AQ",
-    "Inj, Lasix / Furosemide",
-    "Inj, Methyltar",
-    "Inj, Monocef 500 mg",
-    "Inj, Monocef 1 g",
-    "Inj, Ondet",
-    "Inj, Pantop 40 mg",
-    "Inj, Paracetamol 150 mg",
-    "Inj, Polybrion",
-    "Inj, Stemetil",
-    "Oint, Abonil Lotion",
-    "Oint, Candid-B Cream",
-    "Oint, Candid-V Gel",
-    "Oint, Debridace",
-    "Oint, Dewax Ear Drops",
-    "Oint, Fungimac Dusting Powder",
-    "Oint, Kenacort 0.1%",
-    "Oint, Macral-Plus Soap",
-    "Oint, Megaheal",
-    "Oint, Maxirut Eye Drops",
-    "Oint, Muprinep 10 g",
-    "Oint, Nasivion Nasal Spray",
-    "Oint, Permethrin & Cetrimide Lotion",
-    "Oint, Refresh Tears",
-    "Oint, Silverex Ionic",
-    "Oint, Soframycin",
-    "Oint, Sucrafil ANO",
-    "Oint, T-Bact 15 g",
-    "Oint, Tenovate GN",
-    "Oint, Thrombophob",
+    "Sol, Vitamin D3 Oral Solution 60000 IU",
     "Oint, Volini Gel",
     "Oint, Volini Maxx Spray",
-    "Syp, Alvect",
-    "Syp, Aristozyme",
-    "Syp, Ascoril D Plus",
-    "Syp, Bayer's Tonic",
-    "Syp, Betonin",
-    "Syp, Bi-Lin",
-    "Syp, Broncuvex",
-    "Syp, Broxwer-LS",
-    "Syp, Camivit",
-    "Syp, Caripill Syrup",
-    "Syp, Cefiza Dry Syrup",
-    "Syp, Ceftru-DS",
-    "Syp, Citralka",
-    "Syp, Civraft",
-    "Syp, Codistar DC",
-    "Syp, Cofar-A",
-    "Syp, Cofar-B",
-    "Syp, Cremaffin Plus",
-    "Syp, Cyclopam",
-    "Syp, Dropizin SF",
-    "Syp, Duphalac",
-    "Syp, Enzypep-Plus",
-    "Syp, Febrex Plus",
-    "Syp, Fepanil-500",
-    "Syp, Flexon Suspension",
-    "Syp, Gaviscon Double Action",
-    "Syp, Hepamerz OA",
-    "Syp, Himcocid",
-    "Syp, K-Cit",
-    "Syp, Livot",
-    "Syp, Looz",
-    "Syp, Ondem",
-    "Syp, Polybion Active",
-    "Syp, Potklor",
-    "Syp, Pulmoclear Syrup",
-    "Syp, Rifajust",
-    "Syp, Shelcal Syrup",
-    "Syp, Sucrafil O Gel",
-    "Syp, Taxim-O",
-    "Syp, Taxim-O Forte",
+    "Cap, Zacobal G",
+    "Cap, Zacobal GS",
+    "Cap, Zacobal OD",
+    "Tab, Zerodol MR",
+    "Tab, Zerodol TH4",
+    "Tab, Zincovit",
+    "Cap, Zincovit (capsule unclear)",
     "Syp, Zincovit Syrup",
     "Syp, Zirom",
+    "Syp, Zirom Suspension",
+    "Tab, Zolfresh 10",
+    "Tab, Zolfresh 5",
+    "Tab, Zoryl 1",
+    "Tab, Zoryl-M 1",
+    "Tab, Zoryl-M 2",
+    "Tab, Zytanix 5"
 ]
 
 # -----------------------------------------------------------------------------
@@ -874,6 +926,12 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+st.markdown("""<style>
+@media (min-width: 900px) {.block-container {max-width: 1400px !important;}}
+@media (max-width: 1050px) { [data-testid="stHorizontalBlock"] {flex-wrap: wrap !important;} [data-testid="stColumn"] {min-width: min(100%, 240px) !important;} }
+.stButton button:focus-visible, input:focus-visible, textarea:focus-visible {outline: 3px solid #0d9488 !important;outline-offset:2px;}
+[data-testid="stVerticalBlockBorderWrapper"] {border-radius: 14px;}
+</style>""", unsafe_allow_html=True)
 # -----------------------------------------------------------------------------
 # 3. STATION ROUTING (?station=reception | ?station=doctor | ?station=pharmacy)
 # -----------------------------------------------------------------------------
@@ -903,15 +961,15 @@ logo_html = (
 
 if STATION_MODE == "reception":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "OP Registration & Vitals Desk • v4.9"
+    _banner_sub = "OP Registration & Vitals Desk • v4.12"
     _pill_txt = "RECEPTION DESK"
 elif STATION_MODE == "doctor":
     _banner_title = "Lakshmi Gayatri Hospital"
-    _banner_sub = "Doctor Consultation • v4.9"
+    _banner_sub = "Doctor Consultation • v4.12"
     _pill_txt = "DOCTOR DESK"
 else:
     _banner_title = "Lakshmi Gayatri Hospital & Sri Lakshmi Gayatri Medicals"
-    _banner_sub = "Prescription Print • Dr Fees • OP Medicine Sale • Expenditure • Owner Handover (v4.10)"
+    _banner_sub = "Prescription Print • Dr Fees • OP Medicine Sale • Expenditure • Owner Handover (v4.12)"
     _pill_txt = "PHARMACY & COUNTER"
 
 st.markdown(f"""
@@ -1195,45 +1253,16 @@ def render_login_gate(station_label: str = "Pharmacy & Counter", allow_doctor_mo
 # 6. DATE-BASED TOKEN & VITALS FORMATTING HELPERS
 # -----------------------------------------------------------------------------
 def get_medicine_list() -> list:
-    """Saved list from the Google Sheet; the built-in list until the first edit."""
-    if "medicine_list" not in st.session_state:
-        hub = _get_shared_data_hub().get("data") or {}
-        rows = [f"{r.get('category', '')}, {r.get('name', '')}" for r in hub.get("medicines", []) if r.get("name")]
-        if not rows:
-            return sorted(DEFAULT_MEDICINES, key=str.lower)
-        st.session_state["medicine_list"] = rows
-    return sorted(st.session_state["medicine_list"], key=str.lower)
+    """v4.12 canonical catalog. Never load legacy Google Sheet medicine entries."""
+    return sorted(DEFAULT_MEDICINES, key=lambda x: x.split(", ", 1)[-1].casefold())
 
 def render_medicine_manager():
-    cats = ["Tab", "Syp", "Inj", "Oint"]
-    with st.expander("💊 Medicine List — Add / Edit / Delete"):
-        meds = get_medicine_list()
-        st.caption(f"Total medicines: {len(meds)}. Change the list before you start writing a prescription.")
-        pick = st.selectbox("Medicine", ["➕ Add new medicine"] + meds, key="med_pick")
-        is_new = pick.startswith("➕")
-        cat0, name0 = ("Tab", "") if is_new else pick.split(", ", 1)
-        c1, c2 = st.columns([1, 3])
-        cat = c1.selectbox("Type", cats, index=cats.index(cat0) if cat0 in cats else 0, key=f"med_cat_{pick}")
-        name = c2.text_input("Name", value=name0, key=f"med_name_{pick}").strip()
-        b1, b2 = st.columns(2)
-        save = b1.button("💾 Save", key="med_save", type="primary")
-        delete = b2.button("🗑️ Delete", key="med_del", disabled=is_new)
-        if not (save or delete):
-            return
-        new = f"{cat}, {name}"
-        if save and (not name or (new != pick and new.lower() in [m.lower() for m in meds])):
-            st.warning("Enter a new, unique medicine name.")
-            return
-        res = _sync_post_backend({
-            "action": "delete_medicine" if delete else "save_medicine",
-            "old": None if is_new else pick, "new": new,
-            "seed": DEFAULT_MEDICINES,
-        })
-        if res.get("status") == "success" and "medicines" in res:
-            st.session_state["medicine_list"] = [f"{r['category']}, {r['name']}" for r in res["medicines"]]
-            force_remote_reload()
-            st.rerun()
-        st.error("Not saved. Please update the Google Apps Script to v12. " + str(res.get("message", "")))
+    with st.expander("💊 Doctor Medicine Catalog (v4.12)"):
+        st.success(f"Active A–Z catalog: {len(DEFAULT_MEDICINES)} unique medicines. Previous default list removed.")
+        st.caption("This catalog is embedded in the application, so legacy Google Sheet entries cannot overwrite it. For a permanent catalog change, update DEFAULT_MEDICINES and redeploy.")
+        query = st.text_input("Find medicine", key="doctor_catalog_query")
+        choices = [m for m in get_medicine_list() if query.casefold() in m.casefold()]
+        st.write(" • ".join(choices[:25]) if choices else "No matching medicine")
 
 def _next_token_for_date(rx_list: list, target_date_str: str, commit: bool = False) -> int:
     max_tok = 0
@@ -1344,7 +1373,11 @@ def render_letterhead_prescription_print(rx: dict):
     if meds:
         for idx, m in enumerate(meds, start=1):
             m_name = html.escape(str(m.get("name", "")))
-            m_dose = html.escape(str(m.get("dosage", "")))
+            dose_text = str(m.get("dosage", "") or "").strip()
+            selected_ml = str(m.get("ml", "") or "").strip()
+            if selected_ml and selected_ml not in dose_text:
+                dose_text = f"{selected_ml} · {dose_text}" if dose_text else selected_ml
+            m_dose = html.escape(dose_text)
             m_days = str(m.get("days", "") or "").strip()
             m_food = str(m.get("food", "") or "").strip()
             if m_days and common_days_hdr and m_days != common_days_hdr and m_dose.upper() != "STAT":
@@ -2524,10 +2557,10 @@ if STATION_MODE == "doctor":
                         function detectParentTheme() {{ document.body.classList.remove("dark-theme"); document.body.style.backgroundColor = "#ffffff"; }}
 
                         let state = {{ days: 5, lines: [
-                            {{ name: "", dosage: "", food: "", custom_days: "" }},
-                            {{ name: "", dosage: "", food: "", custom_days: "" }},
-                            {{ name: "", dosage: "", food: "", custom_days: "" }},
-                            {{ name: "", dosage: "", food: "", custom_days: "" }}
+                            {{ name: "", dosage: "", food: "", ml: "", custom_days: "" }},
+                            {{ name: "", dosage: "", food: "", ml: "", custom_days: "" }},
+                            {{ name: "", dosage: "", food: "", ml: "", custom_days: "" }},
+                            {{ name: "", dosage: "", food: "", ml: "", custom_days: "" }}
                         ] }};
                         try {{
                             const decoded = JSON.parse(atob("{_safe_init_b64}"));
@@ -2701,7 +2734,7 @@ if STATION_MODE == "doctor":
                                         state.lines.splice(idx, 1);
                                         if (activeLineIdx >= state.lines.length) activeLineIdx = state.lines.length - 1;
                                     }} else {{
-                                        state.lines[0] = {{ name: "", dosage: "", food: "", custom_days: "" }};
+                                        state.lines[0] = {{ name: "", dosage: "", food: "", ml: "", custom_days: "" }};
                                     }}
                                     renderAll();
                                     syncToStreamlit();
@@ -2722,7 +2755,7 @@ if STATION_MODE == "doctor":
                         }}
 
                         function addNewLine() {{
-                            state.lines.push({{ name: "", dosage: "", food: "", custom_days: "" }});
+                            state.lines.push({{ name: "", dosage: "", food: "", ml: "", custom_days: "" }});
                             activeLineIdx = state.lines.length - 1;
                             renderAll();
                             syncToStreamlit();
@@ -2769,7 +2802,7 @@ if STATION_MODE == "doctor":
                                 if (!q) {{
                                     matches = MED_CATALOG.slice();
                                 }} else {{
-                                    const bare = m => m.toLowerCase().replace(/^(tab|inj|oint|syp), /, "");
+                                    const bare = m => m.toLowerCase().replace(/^(tab|cap|inj|oint|syp|neb|sol|drop|cream|gel|spray|lotion|powder|soap), /, "");
                                     const starts = MED_CATALOG.filter(m => bare(m).startsWith(q) || m.toLowerCase().startsWith(q));
                                     const contains = MED_CATALOG.filter(m => m.toLowerCase().includes(q) && !starts.includes(m));
                                     matches = starts.concat(contains);
@@ -2781,7 +2814,7 @@ if STATION_MODE == "doctor":
                                     emptyDiv.textContent = "No matching medicine";
                                     drop.appendChild(emptyDiv);
                                 }} else {{
-                                    matches.forEach(m => {{
+                                    matches.slice(0, 80).forEach(m => {{
                                         const item = document.createElement("div");
                                         item.style.cssText = "padding:6px 10px; font-size:12.5px; font-weight:700; cursor:pointer; border-bottom:1px solid var(--row-border); color:var(--days-text);";
                                         item.textContent = m;
@@ -2856,7 +2889,7 @@ if STATION_MODE == "doctor":
                     if st.button("✖ Close", key=f"close_ask_me_{rx_key}", use_container_width=True):
                         st.session_state[_ask_panel_key] = False
                         st.rerun()
-                st.caption("Scope: (1) App usage help  •  (2) Medicine details & composition  •  (3) Health tips, diet & food supplements.")
+                st.caption("Reference information only. Doctor must verify medicines, doses and contraindications independently.")
                 _ask_topic = st.selectbox(
                     "Topic",
                     ["Medicine Details", "App Usage Help", "Health Tips / Diet / Food Supplements"],
@@ -2916,7 +2949,7 @@ if STATION_MODE == "doctor":
                         unit = {"Weekly Once": "Week", "Monthly Once": "Month"}.get(m_dos)
                         m_ml = str(row.get("ml", "") or "").strip()
                         if m_ml:
-                            m_dos = f"{m_dos} ({m_ml})" if m_dos else m_ml
+                            m_dos = f"{m_ml} · {m_dos}" if m_dos else m_ml
                         if unit:
                             u_num = int("".join(ch for ch in raw_cd if ch.isdigit()) or (4 if unit == "Week" else 1))
                             line_days = f"{u_num} {unit}" + ("" if u_num == 1 else "s")
@@ -2927,7 +2960,7 @@ if STATION_MODE == "doctor":
                                 line_days = f"{d_num} Day" if d_num == 1 else f"{d_num} Days"
                             else:
                                 line_days = raw_cd
-                        elif m_dos == "STAT":
+                        elif str(row.get("dosage", "") or "").strip() == "STAT":
                             line_days = "1 Day"
                         else:
                             line_days = _c_days_str
@@ -3034,6 +3067,9 @@ if STATION_MODE == "doctor":
                 m_nm = str(row.get("name", "") or "").strip()
                 if m_nm:
                     m_dos = str(row.get("dosage", "") or "").strip()
+                    m_ml = str(row.get("ml", "") or "").strip()
+                    if m_ml and m_ml not in m_dos:
+                        m_dos = f"{m_ml} · {m_dos}" if m_dos else m_ml
                     raw_cd = str(row.get("custom_days", "") or "").strip()
                     if raw_cd:
                         cd_digits = "".join(ch for ch in raw_cd if ch.isdigit())
@@ -3042,7 +3078,7 @@ if STATION_MODE == "doctor":
                             line_days = f"{d_num} Day" if d_num == 1 else f"{d_num} Days"
                         else:
                             line_days = raw_cd
-                    elif m_dos == "STAT":
+                    elif str(row.get("dosage", "") or "").strip() == "STAT":
                         line_days = "1 Day"
                     else:
                         line_days = _pr_days_str
@@ -3180,11 +3216,7 @@ if STATION_MODE == "doctor":
                         key=f"dr_ed_tbl_{chosen_dr_eid}",
                         column_config={
                             "Medicine / Inj Name": st.column_config.TextColumn("Medicine / Inj Name", width="large"),
-                            "Dosage": st.column_config.SelectboxColumn(
-                                "Dosage",
-                                options=["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "1-1-0", "STAT", "Weekly Once", "Monthly Once", "BD", "TDS", "SOS"],
-                                width="small",
-                            ),
+                            "Dosage": st.column_config.TextColumn("Dosage (e.g. 10 ml · 1-1-1)", width="medium"),
                             "Days": st.column_config.TextColumn("Days", width="small"),
                             "Timing": st.column_config.SelectboxColumn(
                                 "Timing",
